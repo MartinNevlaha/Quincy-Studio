@@ -1,0 +1,59 @@
+[
+  {
+    "title_sk": "Janka a mostík",
+    "title_en": "Janka and the little bridge",
+    "prompt_sk": "Janka našla v lese malý drevený mostík.",
+    "prompt_en": "Janka found a small wooden bridge in the forest.",
+    "step_sk": "Kreslíme mostík cez potok.",
+    "step_en": "We draw a bridge over the stream.",
+    "quiz": {
+      "answer": "a",
+      "prompt_sk": "Kam pôjde Janka?",
+      "prompt_en": "Where will Janka go?",
+      "correct_sk": "Správne, pôjde cez mostík.",
+      "tip_sk": "Pôjde cez mostík."
+    },
+    "branches": [
+      {"answer": "a", "label_sk": "Cez mostík", "label_en": "Across the bridge", "next_step": 1},
+      {"answer": "b", "label_sk": "Späť domov", "label_en": "Back home", "next_step": 2}
+    ]
+  },
+  {
+    "title_sk": "Janka a vtáčik",
+    "title_en": "Janka and the little bird",
+    "prompt_sk": "Na mostíku sedel malý vtáčik.",
+    "prompt_en": "A little bird sat on the bridge.",
+    "step_sk": "Kreslíme vtáčika na mostíku.",
+    "step_en": "We draw a bird on the bridge.",
+    "quiz": {
+      "answer": "b",
+      "prompt_sk": "Čo urobí vtáčik?",
+      "prompt_en": "What will the bird do?",
+      "correct_sk": "Správne, odletí.",
+      "tip_sk": "Vtáčik odletí."
+    },
+    "branches": [
+      {"answer": "a", "label_sk": "Pohladíme ho", "label_en": "We pet it", "next_step": 2},
+      {"answer": "b", "label_sk": "Necháme ho odletieť", "label_en": "We let it fly away", "next_step": 0}
+    ]
+  },
+  {
+    "title_sk": "Janka doma",
+    "title_en": "Janka at home",
+    "prompt_sk": "Janka sa vrátila domov a rozprávala, čo videla.",
+    "prompt_en": "Janka came home and told what she had seen.",
+    "step_sk": "Kreslíme okno jej izby.",
+    "step_en": "We draw the window of her room.",
+    "quiz": {
+      "answer": "a",
+      "prompt_sk": "Bola Janka rada?",
+      "prompt_en": "Was Janka happy?",
+      "correct_sk": "Správne, bola rada.",
+      "tip_sk": "Bola rada, že videla les."
+    },
+    "branches": [
+      {"answer": "a", "label_sk": "Začneme znova", "label_en": "Start again", "next_step": 0},
+      {"answer": "b", "label_sk": "Pôjdeme k mostíku", "label_en": "Go to the bridge", "next_step": 1}
+    ]
+  }
+]

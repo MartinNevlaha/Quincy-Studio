@@ -1,0 +1,29 @@
+QuincyVision ResNet-18, 345 categories, 64 × 64 grayscale input
+SHA-256: 1eb81a4afc49feca070fa66c6abb659cfc38867b0aacaf11cdd32ef9e190a4b0
+
+The Quincy Studio training run initialized the ResNet-18 backbone from the
+TorchVision ImageNet-1K V1 checkpoint and replaced its classifier. Checkpoint:
+https://download.pytorch.org/models/resnet18-f37072fd.pth
+
+Training used 4,239,360 recognized sketches from Google Quick, Draw! Dataset
+under Creative Commons Attribution 4.0 International. The vectors were
+filtered, divided by partition, and rendered as centered grayscale sketches.
+https://github.com/googlecreativelab/quickdraw-dataset
+https://creativecommons.org/licenses/by/4.0/
+
+The run also used 16,745 rasterized Quincy PMD drawings. The corresponding
+source corpus contains 16,550 locally generated FLUX images and 195 OpenClipart
+images. Sources were filtered, traced into PMD and decoded back into strokes.
+https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+https://openclipart.org/
+
+QuickDraw test, using the exported ONNX: 36,447 / 44,160 correct first choices.
+
+Openclipart contributors dedicate their artwork to the public domain under CC0.
+https://openclipart.org/share
+https://creativecommons.org/publicdomain/zero/1.0/
+
+TorchVision notes that pretrained weights can have terms derived from training
+data. Redistribution permission for this initialization remains to be verified.
+https://docs.pytorch.org/vision/stable/models.html
+https://www.image-net.org/download

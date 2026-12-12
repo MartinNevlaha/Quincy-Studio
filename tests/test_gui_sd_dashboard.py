@@ -1,0 +1,400 @@
+"""Exercise the dashboard against small mounted-directory substitutes."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable
+from pathlib import Path
+from time import monotonic, sleep
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication, QFileDialog, QGroupBox, QLabel, QLineEdit, QMessageBox,
+    QPlainTextEdit, QPushButton, QTreeWidget,
+)
+
+from quincy_formats import build_manifest, read_manifest, verify_manifest, write_manifest
+from quincy_studio.gui.sd_dashboard import build_sd_dashboard as _dashboard, build_validation_report
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def _wait_for(predicate: Callable[[], bool]) -> None:
+    deadline = monotonic() + 5
+    while not predicate() and monotonic() < deadline:
+        QApplication.processEvents()
+        sleep(0.01)
+    assert predicate(), "SD operation did not settle"
+
+
+def _button(widget: QGroupBox, name: str) -> QPushButton:
+    return widget.findChild(QPushButton, name)
+
+
+def _paths(widget: QGroupBox, **paths: Path) -> None:
+    for role, path in paths.items():
+        widget.findChild(QLineEdit, f"sd{role.title()}").setText(str(path))
+
+
+def _operation(widget: QGroupBox, action: str) -> None:
+    button = _button(widget, action)
+    assert button.isEnabled()
+    button.click()
+    _wait_for(lambda: widget.findChild(QLineEdit, "sdTarget").isEnabled())
+
+
+def _details(widget: QGroupBox) -> str:
+    return widget.findChild(QPlainTextEdit, "sdOperationDetails").toPlainText()
+
+
+@pytest.fixture
+def sd_paths(tmp_path):
+    target, source, backup = (tmp_path / name for name in ("card", "staging", "backup"))
+    for root, version in ((target, b"1\n"), (source, b"2\n")):
+        root.mkdir()
+        (root / "Version.txt").write_bytes(version)
+    (target / "keep.txt").write_bytes(b"operator file")
+    return target, source, backup
+
+
+def test_choose_target_scans_read_only_and_can_open_simulator(app, sd_paths, monkeypatch):
+    target, _, _ = sd_paths
+    calls = []
+    dashboard = _dashboard(on_simulate=calls.append)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(target))
+
+    dashboard.choose_target()
+    _wait_for(lambda: dashboard.findChild(QLineEdit, "sdTarget").isEnabled())
+    _button(dashboard, "sdSimulate").click()
+
+    assert calls == [target]
+    assert "2 súbor" in _details(dashboard)
+    assert not (target / "manifest.json").exists()
+
+
+def test_run_validation_reports_actual_issues_and_clears_previous_result(app, sd_paths):
+    target, source, _ = sd_paths
+    (target / "card001").mkdir()
+    (target / "card001" / "01.ias").write_text("{[P:/card001/missing.snd][B:]}\n")
+    write_manifest(build_manifest(target), target / "manifest.json")
+    (target / "keep.txt").write_text("changed")
+    report = build_validation_report()
+    dashboard = _dashboard(on_validate=report.show_report)
+    tree = report.findChild(QTreeWidget)
+    _paths(dashboard, target=target)
+    _operation(dashboard, "sdValidate")
+
+    actual = [[tree.topLevelItem(i).text(j) for j in range(tree.columnCount())]
+              for i in range(tree.topLevelItemCount())]
+    assert any("IAS_MISSING_ASSET" in row and "card001/01.ias:1" in row for row in actual)
+    assert any("MANIFEST_HASH_MISMATCH" in row and "keep.txt" in row for row in actual)
+
+    _paths(dashboard, target=source)
+    _operation(dashboard, "sdValidate")
+
+    assert tree.topLevelItemCount() == 0
+    assert "0 chýb" in report.findChild(QLabel, "validationSummary").text()
+
+
+def test_sd_availability_tracks_preview_and_clears_when_source_changes(app, sd_paths):
+    target, source, backup = sd_paths
+    dashboard = _dashboard()
+    changes = []
+    signal = getattr(dashboard, "actionAvailabilityChanged", None)
+    assert signal is not None, "SD action availability must be observable by the menu"
+    signal.connect(changes.append)
+    assert dashboard.availability()["sdChooseTarget"]
+    assert not dashboard.availability()["sdWrite"]
+
+    _paths(dashboard, target=target, source=source, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    _operation(dashboard, "sdPreview")
+    assert changes[-1]["sdWrite"]
+    assert dashboard.availability() == changes[-1]
+
+    dashboard.set_source(source / "different")
+    assert not changes[-1]["sdWrite"]
+    assert not _button(dashboard, "sdWrite").isEnabled()
+
+
+def test_sd_cannot_close_while_operation_is_active(app, sd_paths):
+    target, _, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, backup=backup)
+    assert hasattr(dashboard, "confirm_close"), "The close event needs an SD operation guard"
+    assert dashboard.confirm_close()
+
+    _button(dashboard, "sdBackupCreate").click()
+
+    assert not dashboard.confirm_close()
+    assert "Počkajte" in dashboard.findChild(QLabel, "sdOperationStatus").text()
+    _wait_for(lambda: dashboard.findChild(QLineEdit, "sdTarget").isEnabled())
+    assert dashboard.confirm_close()
+    assert (backup / "Version.txt").read_bytes() == b"1\n"
+
+
+def test_run_write_needs_verified_backup_preview_and_confirmation(app, sd_paths, monkeypatch):
+    target, source, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, source=source, backup=backup)
+    write = _button(dashboard, "sdWrite")
+
+    _operation(dashboard, "sdPreview")
+    assert not write.isEnabled()
+    _operation(dashboard, "sdBackupCreate")
+    assert verify_manifest(backup, read_manifest(backup / "manifest.json")).ok
+    assert not write.isEnabled()
+    _operation(dashboard, "sdPreview")
+    assert write.isEnabled()
+    assert "Version.txt" in _details(dashboard)
+    assert (target / "Version.txt").read_bytes() == b"1\n"
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No)
+    _operation(dashboard, "sdWrite")
+    assert (target / "Version.txt").read_bytes() == b"1\n"
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    _operation(dashboard, "sdWrite")
+    assert (target / "Version.txt").read_bytes() == b"2\n"
+    assert (target / "keep.txt").read_bytes() == b"operator file"
+    assert (backup / "Version.txt").read_bytes() == b"1\n"
+    assert not (target / "manifest.json").exists()
+    assert not write.isEnabled()
+
+
+@pytest.mark.parametrize("changed", ["source", "target", "backup"])
+def test_run_write_changed_tree_during_confirmation_aborts(app, sd_paths, monkeypatch, changed):
+    target, source, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, source=source, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    _operation(dashboard, "sdPreview")
+    assert _button(dashboard, "sdWrite").isEnabled()
+
+    def confirm(*_):
+        path = {"source": source, "target": target, "backup": backup}[changed]
+        (path / "added.txt").write_bytes(b"changed after preview")
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(QMessageBox, "question", confirm)
+    _operation(dashboard, "sdWrite")
+
+    assert (target / "Version.txt").read_bytes() == b"1\n"
+    assert not _button(dashboard, "sdWrite").isEnabled()
+
+
+def test_run_preview_bad_source_cannot_unlock_write(app, sd_paths):
+    target, source, backup = sd_paths
+    (source / "broken.snd").write_bytes(b"x")
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, source=source, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    _operation(dashboard, "sdPreview")
+
+    assert "SND_ODD_LENGTH" in _details(dashboard)
+    assert not _button(dashboard, "sdWrite").isEnabled()
+
+
+def test_run_backup_rejects_directory_inside_target(app, sd_paths):
+    target, _, _ = sd_paths
+    nested_backup = target / "unsafe-backup"
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, backup=nested_backup)
+    _operation(dashboard, "sdBackupCreate")
+
+    assert not nested_backup.exists()
+    assert "oddelené" in _details(dashboard)
+
+
+def test_run_restore_verified_backup_restores_bytes_and_keeps_extra_files(app, sd_paths, monkeypatch):
+    target, _, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    (target / "Version.txt").write_bytes(b"3\n")
+    (target / "extra.txt").write_bytes(b"extra")
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+
+    _operation(dashboard, "sdRestore")
+
+    assert (target / "Version.txt").read_bytes() == b"1\n"
+    assert (target / "extra.txt").read_bytes() == b"extra"
+    assert not (target / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("operation", ["write", "restore"])
+def test_sd_mutation_refreshes_existing_full_target_manifest(app, sd_paths, monkeypatch, operation):
+    target, source, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, source=source, backup=backup)
+    manifest_path = target / "manifest.json"
+    write_manifest(build_manifest(target, language="hu"), manifest_path)
+    _operation(dashboard, "sdBackupCreate")
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+
+    if operation == "write":
+        _operation(dashboard, "sdPreview")
+        _operation(dashboard, "sdWrite")
+        assert (target / "Version.txt").read_bytes() == b"2\n"
+    else:
+        (target / "Version.txt").write_bytes(b"3\n")
+        (target / "keep.txt").write_bytes(b"changed")
+        write_manifest(build_manifest(target, language="hu"), manifest_path)
+        _operation(dashboard, "sdRestore")
+        assert (target / "Version.txt").read_bytes() == b"1\n"
+
+    manifest = read_manifest(manifest_path)
+    assert verify_manifest(target, manifest).issues == ()
+    assert set(manifest.entries) == {"Version.txt", "keep.txt"}
+    assert manifest.language == "hu"
+
+
+def test_inserted_quincy_card_is_backed_up_before_lesson_confirmation(app, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import sd_dashboard
+    from quincy_studio.packaging.quincy_pkg import pack
+
+    card = tmp_path / "card"
+    (card / "Effects").mkdir(parents=True)
+    (card / "Effects" / "CardDetectSound.snd").write_bytes(b"\x00\x01" * 10)
+    (card / "Version.txt").write_bytes(b"1\n")
+
+    source = tmp_path / "lesson"
+    (source / "newcard").mkdir(parents=True)
+    (source / "newcard" / "01.ias").write_text("{[P:/newcard/S01.snd][B:]}\n")
+    (source / "newcard" / "S01.snd").write_bytes(b"\x01\x00" * 10)
+    (source / "Version.txt").write_bytes(b"999\n")
+    (source / "tlac").mkdir()
+    (source / "tlac" / "pracovny-list.pdf").write_bytes(b"%PDF-1.4")
+    lesson = pack(source, tmp_path / "lesson.quincy", title="Lekcia")
+    before = build_manifest(card)
+
+    mounted = []
+    monkeypatch.setattr(sd_dashboard, "mounted_quincy_cards", lambda: tuple(mounted), raising=False)
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "app"))
+    dashboard = _dashboard()
+    lesson_button = _button(dashboard, "sdChooseLesson")
+    assert lesson_button is not None, "SD tab needs the guided lesson picker"
+    assert not lesson_button.isEnabled()
+
+    mounted.append(SimpleNamespace(root=card, device=b"sd-test", read_only=False))
+    _wait_for(lesson_button.isEnabled)
+    backup = Path(dashboard.findChild(QLineEdit, "sdBackup").text())
+    assert verify_manifest(backup, read_manifest(backup / "manifest.json")).ok
+    assert (backup / "Effects" / "CardDetectSound.snd").is_file()
+    assert before == build_manifest(card)
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(lesson), ""))
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No)
+    _operation(dashboard, "sdChooseLesson")
+    _wait_for(_button(dashboard, "sdWrite").isEnabled)
+    assert before == build_manifest(card)
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    _operation(dashboard, "sdWrite")
+    assert (card / "newcard" / "S01.snd").read_bytes() == b"\x01\x00" * 10
+    assert (card / "Version.txt").read_bytes() == b"1\n"
+    assert not (card / "tlac").exists()
+
+    mounted.clear()
+    _wait_for(lambda: not dashboard.findChild(QLineEdit, "sdTarget").text())
+    assert not lesson_button.isEnabled()
+
+
+def test_guided_write_refuses_card_removed_during_confirmation(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import sd_dashboard
+    from quincy_studio.gui.sd_volumes import MountedQuincyCard
+    from quincy_studio.packaging.quincy_pkg import pack
+
+    card = tmp_path / "card"
+    (card / "Effects").mkdir(parents=True)
+    (card / "Effects" / "CardDetectSound.snd").write_bytes(b"\x00\x01")
+    (card / "Version.txt").write_bytes(b"1\n")
+    before = build_manifest(card)
+    source = tmp_path / "source"
+    (source / "newcard").mkdir(parents=True)
+    (source / "newcard" / "01.ias").write_text("{[P:/newcard/S01.snd][B:]}\n")
+    (source / "newcard" / "S01.snd").write_bytes(b"\x01\x00")
+    package = pack(source, tmp_path / "lesson.quincy", title="Lekcia")
+    connected = [MountedQuincyCard(card, b"card-test", False, (0, 0))]
+    monkeypatch.setattr(sd_dashboard, "mounted_quincy_cards", lambda: tuple(connected))
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "app"))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(package), ""))
+    prompted = []
+
+    def remove_then_confirm(*_):
+        connected.clear()
+        prompted.append(True)
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(QMessageBox, "question", remove_then_confirm)
+    dashboard = _dashboard()
+    lesson = _button(dashboard, "sdChooseLesson")
+    _wait_for(lesson.isEnabled)
+    _operation(dashboard, "sdChooseLesson")
+    _wait_for(lambda: prompted and not dashboard.findChild(QLineEdit, "sdTarget").text())
+    assert before == build_manifest(card)
+    assert not _button(dashboard, "sdWrite").isEnabled()
+
+
+def test_slovak_install_checks_english_card_and_confirms_before_writing(app, tmp_path, monkeypatch):
+    from hashlib import sha256
+    import json
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import sd_dashboard
+    from quincy_studio.gui.sd_volumes import MountedQuincyCard
+    from quincy_studio.packaging.quincy_pkg import pack
+
+    card = tmp_path / "card"
+    (card / "Effects").mkdir(parents=True)
+    (card / "base000").mkdir()
+    (card / "Version.txt").write_bytes(b"117\nOriginal version information\n")
+    (card / "Effects/CardDetectSound.snd").write_bytes(b"\x01\x00")
+    (card / "Effects/PowerOnSound.snd").write_bytes(b"\x02\x00")
+    (card / "base000/01.ias").write_bytes(b"{[P:/Effects/PowerOnSound.snd][B:]}\n")
+    files_before = build_manifest(card)
+
+    changes = tmp_path / "changes"
+    (changes / "Effects").mkdir(parents=True)
+    (changes / "Effects/PowerOnSound.snd").write_bytes(b"\x03\x00")
+    metadata = {
+        "format": 1, "version": "117",
+        "basis": {
+            name: files_before.entries[name].sha256
+            for name in ("Effects/CardDetectSound.snd", "base000/01.ias")
+        },
+        "changes": {"Effects/PowerOnSound.snd": [sha256(b"\x02\x00").hexdigest()]},
+    }
+    (changes / "slovak-update.json").write_text(json.dumps(metadata), encoding="utf-8")
+    package = pack(changes, tmp_path / "slovak.quincy", title="Slovenská SD karta")
+    connected = (MountedQuincyCard(card, b"card-test", False, (0, 0)),)
+    monkeypatch.setattr(sd_dashboard, "mounted_quincy_cards", lambda: connected)
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "app"))
+    approvals = []
+
+    def confirm(*_):
+        assert (card / "Effects/PowerOnSound.snd").read_bytes() == b"\x02\x00"
+        approvals.append(True)
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(QMessageBox, "question", confirm)
+    dashboard = _dashboard(slovak_package=package)
+    install = _button(dashboard, "sdInstallSlovak")
+    _wait_for(install.isEnabled)
+    _operation(dashboard, "sdInstallSlovak")
+    _wait_for(lambda: (card / "Effects/PowerOnSound.snd").read_bytes() == b"\x03\x00")
+    _wait_for(install.isEnabled)
+    assert approvals == [True]
+    assert (card / "Version.txt").read_bytes() == b"117\nOriginal version information\n"
+    assert (card / "base000/01.ias").read_bytes() == b"{[P:/Effects/PowerOnSound.snd][B:]}\n"
+    backup = Path(dashboard.findChild(QLineEdit, "sdBackup").text())
+    assert (backup / "Effects/PowerOnSound.snd").read_bytes() == b"\x02\x00"

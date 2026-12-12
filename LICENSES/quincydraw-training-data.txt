@@ -1,0 +1,8 @@
+QuincyDraw includes weights trained with drawings from Google Quick, Draw!
+Dataset, CC BY 4.0. Drawings were filtered and rasterized for training.
+https://github.com/googlecreativelab/quickdraw-dataset
+https://creativecommons.org/licenses/by/4.0/
+
+Training also used generated and traced illustrations from FLUX.2 [klein] 4B
+by Black Forest Labs. The generator weights and training inputs are separate.
+https://huggingface.co/black-forest-labs/FLUX.2-klein-4B

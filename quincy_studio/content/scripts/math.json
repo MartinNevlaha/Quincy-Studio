@@ -1,0 +1,38 @@
+[
+  {
+    "answer": "2",
+    "step_sk": "Nakreslíme dve čiarky.",
+    "step_en": "We draw two little lines.",
+    "prompt_sk": "Koľko je jeden plus jeden?",
+    "prompt_en": "How much is one plus one?",
+    "correct_sk": "Správne, je to dva.",
+    "tip_sk": "Pridaj k jednej jednej ďalšiu."
+  },
+  {
+    "answer": "4",
+    "step_sk": "Nakreslíme štyri krúžky.",
+    "step_en": "We draw four circles.",
+    "prompt_sk": "Koľko je dva plus dva?",
+    "prompt_en": "How much is two plus two?",
+    "correct_sk": "Správne, je to štyri.",
+    "tip_sk": "Dva a dva sú štyri."
+  },
+  {
+    "answer": "6",
+    "step_sk": "Nakreslíme tri dvojice.",
+    "step_en": "We draw three pairs.",
+    "prompt_sk": "Koľko je tri plus tri?",
+    "prompt_en": "How much is three plus three?",
+    "correct_sk": "Správne, je to šesť.",
+    "tip_sk": "Tri a tri dohromady je šesť."
+  },
+  {
+    "answer": "9",
+    "step_sk": "Nakreslíme deväť bodov.",
+    "step_en": "We draw nine dots.",
+    "prompt_sk": "Koľko je štyri plus päť?",
+    "prompt_en": "How much is four plus five?",
+    "correct_sk": "Správne, je to deväť.",
+    "tip_sk": "K štyrom pridaj päť."
+  }
+]

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="sk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:">
+<title>Simulátor Quincy</title>
+<style>
+    :root {font: 16px system-ui, sans-serif; color: #172936; background: #edf2f2; color-scheme: light;}
+    body {max-width: 1030px; margin: auto; padding: 28px clamp(14px, 4vw, 40px);}
+    h1 {margin: 0 0 7px; font-size: clamp(29px, 4vw, 41px); letter-spacing: -.035em;}
+    header p {margin: 0 0 24px; color: #415665;}
+    .deck {display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start;}
+    section {border: 1px solid #cdd8dc; border-radius: 12px; background: white; overflow: hidden;}
+    .controls {padding: 16px;}
+    label {display: block; font-weight: 650; margin-bottom: 5px;}
+    button, select {font: inherit; border: 1px solid #778f97; border-radius: 6px; padding: 8px 12px; background: #fff; color: #172936;}
+    button {cursor: pointer;}
+    button.primary {background: #176955; color: white; border-color: #176955;}
+    button:disabled, select:disabled {opacity: .45; cursor: default;}
+    #card {width: 100%; margin-bottom: 9px;}
+    #qr {width: 100%; margin-bottom: 8px;}
+    .controls > div {border-top: 1px solid #dde5e8; margin-top: 14px; padding-top: 14px;}
+    .status {min-height: 45px; padding: 9px 16px; box-sizing: border-box; border-bottom: 1px solid #dfe8eb; background: #f9fbfb;}
+    #detail {margin: 0; color: #435969; font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere;}
+    canvas {display: block; width: 100%; background: #fffdf8; height: auto;}
+    audio {width: 100%; max-height: 36px; margin-top: 8px;}
+    button:focus-visible, select:focus-visible, summary:focus-visible {outline: 3px solid #287eaf; outline-offset: 3px;}
+    details {margin-top: 16px; color: #415665;}
+    #history {padding-left: 24px; max-height: 8em; overflow-y: auto;}
+    @media (max-width: 680px) {.deck {grid-template-columns: 1fr;} .controls {grid-row: 1;}}
+</style>
+<header>
+    <h1>Simulátor Quincy</h1>
+    <p>Prehrá hlas a vykreslí ťahy zo slovenskej SD karty.</p>
+</header>
+<main class="deck">
+    <section aria-label="Kresliaca plocha">
+        <div class="status" role="status"><strong id="status">Vyber kartu a spusti ju.</strong><p id="detail"></p></div>
+        <canvas id="paper" width="820" height="600" aria-label="Kresba robota"></canvas>
+    </section>
+    <section class="controls" aria-label="Ovládanie">
+        <label for="card">Karta</label>
+        <select id="card"></select>
+        <button id="start" class="primary">Spustiť kartu</button>
+        <div><button id="next" disabled>Stlačiť tlačidlo</button></div>
+        <div>
+            <label for="qr">Kartička s odpoveďou</label>
+            <select id="qr" disabled></select>
+            <button id="scan" disabled>Priložiť</button>
+            <button id="tip" disabled>Pomôcka</button>
+        </div>
+        <div>
+            <button id="skip" disabled>Preskočiť zvuk</button>
+            <audio id="audio" controls preload="none" aria-label="Hlas robota"></audio>
+        </div>
+    </section>
+</main>
+<details><summary>Priebeh scenára</summary><ol id="history"></ol></details>
+<details>
+    <summary>Čo simulátor overuje</summary>
+    <p>Číta príkazy z .ias, zvuk z .snd a vykreslí polohy z motorových dát .pmd. Tlačidlo a načítanie QR sú virtuálne. Na chybnú odpoveď prehrá vetvu b a čaká znova. Vetvu e prehrá po výbere pomôcky. Správanie tlačidla, časovanie a fyzické snímanie patrí do skúšky na robote.</p>
+</details>
+<script>
+/* REPLAY_SOURCE */
+const data = /* SD_DATA */;
+const get = id => document.getElementById(id);
+const audio = get("audio");
+const canvas = get("paper");
+const pen = canvas.getContext("2d");
+let flow;
+let current;
+let projection;
+
+function option(select, title, value) {
+    const item = document.createElement("option");
+    item.textContent = title;
+    item.value = value;
+    select.append(item);
+}
+for (const [folder, card] of Object.entries(data.cards)) {
+    option(get("card"), card.title, folder);
+}
+for (const character of "abcdefghijklmnopqrstuvwxyz0123456789") {
+    option(get("qr"), character.toUpperCase(), `!B${character}000000`);
+}
+
+function message(status, detail = "") {
+    get("status").textContent = status;
+    get("detail").textContent = detail;
+    const row = document.createElement("li");
+    row.textContent = [status, detail].filter(Boolean).join(" · ");
+    get("history").append(row);
+}
+
+function project(lines) {
+    const points = lines.flatMap(line => line
+        .filter(([op]) => op === "D" || op === "c")
+        .flatMap(([, path]) => data.assets[path].paths.flat()));
+    if (!points.length) return () => [0, 0];
+    const bounds = points.reduce(([minX, minY, maxX, maxY], [x, y]) =>
+        [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x), Math.max(maxY, y)], [...points[0], ...points[0]]);
+    const [minX, minY, maxX, maxY] = bounds;
+    const scale = Math.min((canvas.width - 80) / Math.max(1, maxX - minX),
+        (canvas.height - 80) / Math.max(1, maxY - minY));
+    const left = (canvas.width - (maxX - minX) * scale) / 2;
+    const top = (canvas.height - (maxY - minY) * scale) / 2;
+    return ([x, y]) => [left + (maxX - x) * scale, top + (y - minY) * scale];
+}
+
+function draw(paths) {
+    pen.strokeStyle = "#176955";
+    pen.fillStyle = pen.strokeStyle;
+    pen.lineWidth = 3;
+    pen.lineCap = "round";
+    pen.lineJoin = "round";
+    for (const [first, ...rest] of paths) {
+        if (!first) continue;
+        const [x, y] = projection(first);
+        pen.beginPath();
+        if (!rest.length) {
+            pen.arc(x, y, 1.5, 0, 2 * Math.PI);
+            pen.fill();
+        } else {
+            pen.moveTo(x, y);
+            for (const point of rest) pen.lineTo(...projection(point));
+            pen.stroke();
+        }
+    }
+}
+
+function advance(input) {
+    let result = flow.next(input);
+    while (!result.done && result.value.kind === "drawing") {
+        const event = result.value;
+        draw(data.assets[event.path].paths);
+        message("Kresba pridaná", event.path);
+        result = flow.next();
+    }
+    current = result.value;
+    const kind = current?.kind;
+    get("next").disabled = kind !== "button";
+    get("qr").disabled = get("scan").disabled = get("tip").disabled = kind !== "card";
+    get("skip").disabled = kind !== "sound";
+    if (kind === "sound") {
+        const labels = { correct: "Správna odpoveď", wrong: "Skús inú kartičku", tip: "Pomôcka" };
+        message(labels[current.result] || "Prehráva sa hlas", current.path);
+        audio.src = data.assets[current.path].wav;
+        audio.play().catch(() => {});
+    } else if (kind === "button") {
+        message("Čaká na tlačidlo", `Riadok ${current.line} · B:`);
+    } else if (kind === "card") {
+        message("Čaká na kartičku s odpoveďou", `Riadok ${current.line} · C:`);
+    } else {
+        message("Karta dokončená");
+    }
+}
+
+function finishSound() {
+    if (current?.kind !== "sound") return;
+    audio.pause();
+    advance();
+}
+get("start").onclick = () => {
+    audio.pause();
+    const card = data.cards[get("card").value];
+    get("history").replaceChildren();
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    projection = project(card.lines);
+    flow = replay(card.lines);
+    message("Karta načítaná", card.code);
+    advance();
+};
+audio.onended = finishSound;
+get("skip").onclick = finishSound;
+get("next").onclick = () => advance("button");
+get("scan").onclick = () => advance(get("qr").value);
+get("tip").onclick = () => advance("tip");
+</script>
+</html>

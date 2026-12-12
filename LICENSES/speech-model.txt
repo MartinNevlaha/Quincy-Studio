@@ -1,0 +1,8 @@
+KInIT Whisper Tiny SK by the Kempelen Institute of Intelligent Technologies.
+https://huggingface.co/kinit/whisper-tiny-sk
+Revision c37078505d84ae98246a277a8c410320ee4e8d19 (Apache License 2.0).
+Quincy packages a conversion of these model weights to whisper.cpp GGML,
+quantized as Q5_1. No additional training was performed for this package.
+
+The native inference library statically links whisper.cpp v1.8.2 (MIT).
+https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.2

@@ -1,0 +1,38 @@
+[
+  {
+    "answer": "c",
+    "step_sk": "Nakreslíme mačku.",
+    "step_en": "We draw a cat.",
+    "prompt_sk": "Ako sa povie mačka anglicky?",
+    "prompt_en": "What is the English word for cat?",
+    "correct_sk": "Správne, cat.",
+    "tip_sk": "Anglické slovo začína na c."
+  },
+  {
+    "answer": "d",
+    "step_sk": "Nakreslíme psa.",
+    "step_en": "We draw a dog.",
+    "prompt_sk": "Ako sa povie pes anglicky?",
+    "prompt_en": "What is the English word for dog?",
+    "correct_sk": "Správne, dog.",
+    "tip_sk": "Anglické slovo začína na d."
+  },
+  {
+    "answer": "s",
+    "step_sk": "Nakreslíme slnko.",
+    "step_en": "We draw the sun.",
+    "prompt_sk": "Ako sa povie slnko anglicky?",
+    "prompt_en": "What is the English word for sun?",
+    "correct_sk": "Správne, sun.",
+    "tip_sk": "Anglické slovo začína na s."
+  },
+  {
+    "answer": "f",
+    "step_sk": "Nakreslíme rybu.",
+    "step_en": "We draw a fish.",
+    "prompt_sk": "Ako sa povie ryba anglicky?",
+    "prompt_en": "What is the English word for fish?",
+    "correct_sk": "Správne, fish.",
+    "tip_sk": "Anglické slovo začína na f."
+  }
+]

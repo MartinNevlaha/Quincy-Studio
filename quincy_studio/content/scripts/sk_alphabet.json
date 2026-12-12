@@ -1,0 +1,52 @@
+[
+  {
+    "letter": "Á",
+    "answer": "a",
+    "step_sk": "Nakreslíme písmeno Á.",
+    "step_en": "We draw the letter Á.",
+    "prompt_sk": "Ktoré písmeno počuješ na začiatku slova áno?",
+    "prompt_en": "Which letter do you hear at the start of áno?",
+    "correct_sk": "Správne, písmeno Á.",
+    "tip_sk": "Skús písmeno a bez diakritiky."
+  },
+  {
+    "letter": "Č",
+    "answer": "c",
+    "step_sk": "Nakreslíme písmeno Č.",
+    "step_en": "We draw the letter Č.",
+    "prompt_sk": "Aké písmeno začína slovo čaj?",
+    "prompt_en": "Which letter starts the word čaj?",
+    "correct_sk": "Správne, písmeno Č.",
+    "tip_sk": "Začiatok slova čaj je písmeno c."
+  },
+  {
+    "letter": "Ľ",
+    "answer": "l",
+    "step_sk": "Nakreslíme písmeno Ľ.",
+    "step_en": "We draw the letter Ľ.",
+    "prompt_sk": "Čo počuješ pred slovom ľad?",
+    "prompt_en": "What do you hear before the word ľad?",
+    "correct_sk": "Správne, písmeno Ľ.",
+    "tip_sk": "Je to dlhé l s mäkčeňom."
+  },
+  {
+    "letter": "Š",
+    "answer": "s",
+    "step_sk": "Nakreslíme písmeno Š.",
+    "step_en": "We draw the letter Š.",
+    "prompt_sk": "Aké písmeno je na začiatku slova šálka?",
+    "prompt_en": "Which letter begins the word šálka?",
+    "correct_sk": "Správne, písmeno Š.",
+    "tip_sk": "Skús písmeno s s háčikom."
+  },
+  {
+    "letter": "Ž",
+    "answer": "z",
+    "step_sk": "Nakreslíme písmeno Ž.",
+    "step_en": "We draw the letter Ž.",
+    "prompt_sk": "Čo začína slovo žaba?",
+    "prompt_en": "What does the word žaba start with?",
+    "correct_sk": "Správne, písmeno Ž.",
+    "tip_sk": "Písmeno z s háčikom."
+  }
+]

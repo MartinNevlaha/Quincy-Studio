@@ -1,0 +1,53 @@
+[
+  {
+    "title_sk": "Vianočný stromček",
+    "title_en": "Christmas tree",
+    "prompt_sk": "Dnes si ozdobíme vianočný stromček.",
+    "prompt_en": "Today we will decorate a Christmas tree.",
+    "step_sk": "Nakreslíme stromček a nazdobíme ho.",
+    "step_en": "We draw a tree and decorate it.",
+    "quiz": {
+      "answer": "v",
+      "prompt_sk": "Ktoré písmeno začína slovo vianočný?",
+      "prompt_en": "Which letter starts the word vianočný?",
+      "correct_sk": "Správne, vianočný začína na v.",
+      "correct_en": "Correct, vianočný starts with v.",
+      "tip_sk": "Písmeno v je bez diakritiky.",
+      "tip_en": "The letter v has no diacritic."
+    }
+  },
+  {
+    "title_sk": "Snehulák",
+    "title_en": "Snowman",
+    "prompt_sk": "Na snehu postavíme snehuláka.",
+    "prompt_en": "We will build a snowman in the snow.",
+    "step_sk": "Nakreslíme tri guľy a klobúk.",
+    "step_en": "We draw three balls and a hat.",
+    "quiz": {
+      "answer": "s",
+      "prompt_sk": "Ktoré písmeno začína slovo snehulák?",
+      "prompt_en": "Which letter starts the word snehulák?",
+      "correct_sk": "Správne, snehulák začína na s.",
+      "correct_en": "Correct, snehulák starts with s.",
+      "tip_sk": "Snehulák je biely a studený.",
+      "tip_en": "A snowman is white and cold."
+    }
+  },
+  {
+    "title_sk": "Vianočný pozdrav",
+    "title_en": "Christmas greeting",
+    "prompt_sk": "Napíšeme milý vianočný pozdrav.",
+    "prompt_en": "We will write a kind Christmas greeting.",
+    "step_sk": "Nakreslíme obálku a hviezdičku.",
+    "step_en": "We draw an envelope and a little star.",
+    "quiz": {
+      "answer": "Š",
+      "prompt_sk": "Ktoré písmeno začína slovo Šťastné?",
+      "prompt_en": "Which letter starts the word Šťastné?",
+      "correct_sk": "Správne, Šťastné začína na Š.",
+      "correct_en": "Correct, Šťastné starts with Š.",
+      "tip_sk": "Š s háčikom sa na karte zapíše ako s.",
+      "tip_en": "Š with a caron is written as s on the card."
+    }
+  }
+]

@@ -1,0 +1,137 @@
+"""Desktop entry point for the existing word-to-card export service."""
+from __future__ import annotations
+
+from pathlib import Path
+from secrets import randbits
+
+from quincy_formats.errors import QuincyError
+from quincy_studio.ai.flux_drawing import FluxDrawingModel
+from quincy_studio.ai.onnx_drawing import load_drawing_model
+from quincy_studio.audio.piper import PiperSynthesizer
+from quincy_studio.authoring.knowledge import quickdraw_categories
+from quincy_studio.authoring.quincydraw import GalleryModel
+from quincy_studio.engine import create_card
+from quincy_studio.gui.authoring_jobs import bind_authoring_job
+
+
+def build_card_authoring(
+    *,
+    flux_path: Path,
+    gallery_path: Path,
+    drawing_model_path: Path | None = None,
+):
+    """Build the Slovak card form with local FLUX or its prepared gallery."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import (
+        QCompleter, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+        QPushButton, QWidget,
+    )
+
+    widget = QWidget()
+    widget.setObjectName("cardAuthoring")
+    form = QFormLayout(widget)
+    intro = QLabel("Vyberte, čo má Quincy nakresliť, a kam chcete uložiť hotovú kartičku.")
+    intro.setWordWrap(True)
+    form.addRow(intro)
+    word = QLineEdit()
+    word.setObjectName("cardWord")
+    word.setPlaceholderText("Napríklad mačka alebo jablko")
+    completion = QCompleter(sorted(category.name_sk for category in quickdraw_categories()), word)
+    completion.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+    word.setCompleter(completion)
+    form.addRow("Nakresli", word)
+
+    def add_directory(label: str, name: str):
+        field = QLineEdit()
+        field.setObjectName(name)
+        field.setAccessibleName(label)
+        browse = QPushButton("Vybrať…")
+        browse.setAccessibleName(f"Vybrať priečinok – {label}")
+
+        def choose():
+            path = QFileDialog.getExistingDirectory(widget, label, field.text())
+            if path:
+                field.setText(path)
+
+        browse.clicked.connect(choose)
+        row = QHBoxLayout()
+        row.addWidget(field)
+        row.addWidget(browse)
+        form.addRow(label, row)
+        return field
+
+    base = add_directory("Pôvodná SD karta", "cardBase")
+    destination = add_directory("Kam uložiť kartičku", "cardDestination")
+    backup = add_directory("Miesto na zálohu", "cardBackup")
+    live_flux = FluxDrawingModel.is_available(flux_path)
+    local_drawing = drawing_model_path is not None and drawing_model_path.is_file()
+    gallery = (gallery_path / "gallery").is_dir()
+    if live_flux:
+        source_text = "FLUX.2 Klein · nová kresba"
+    elif local_drawing:
+        source_text = "Quincy vytvorí novú kresbu bez internetu"
+    elif gallery:
+        source_text = "FLUX.2 Klein · pripravené kresby"
+    else:
+        source_text = "FLUX.2 Klein · chýba lokálny balík"
+    source = QLabel(source_text)
+    source.setObjectName("cardDrawingModel")
+    form.addRow("Zdroj kresby", source)
+    status = QLabel()
+    status.setObjectName("cardExportStatus")
+    status.setWordWrap(True)
+    status.setTextFormat(Qt.TextFormat.PlainText)
+    button = QPushButton("Vytvoriť kartu")
+    button.setObjectName("createCard")
+    button.setEnabled(live_flux or local_drawing or gallery)
+    form.addRow(button)
+    form.addRow(status)
+    if not button.isEnabled():
+        status.setText("Na vytvorenie karty pripravte lokálny FLUX alebo galériu FLUX.")
+
+    def success(report):
+        return f"Karta {report.folder} bola vytvorená v {report.dest}."
+
+    job = bind_authoring_job(widget, button, status, success=success)
+
+    def export():
+        name = word.text().strip()
+        paths = [field.text().strip() for field in (base, destination, backup)]
+        if not name or not all(paths):
+            status.setText("Zadajte objekt a vyberte všetky tri priečinky.")
+            return
+        base_card, dest, backup_path = (Path(value).expanduser() for value in paths)
+        try:
+            for path in (base_card, dest, backup_path):
+                if not path.is_dir():
+                    raise NotADirectoryError(path)
+        except (QuincyError, OSError, ImportError, ValueError) as exc:
+            status.setText(f"Kartu sa nepodarilo vytvoriť. {exc}")
+            return
+
+        def create(model, **kwargs):
+            return create_card(
+                name, model=model, synth=PiperSynthesizer(), base_card=base_card,
+                dest=dest, backup_path=backup_path, **kwargs,
+            )
+
+        if live_flux:
+            job(
+                lambda: create(FluxDrawingModel(flux_path), variants=1, seed=randbits(31)),
+                "FLUX vytvára novú kresbu. Zvyčajne to trvá približne minútu.",
+            )
+        elif local_drawing:
+            job(
+                lambda: create(load_drawing_model(drawing_model_path), variants=4, seed=randbits(31)),
+                "Pripravujem kresbu a slovenský hlas.",
+            )
+        else:
+            try:
+                status.setText(success(create(GalleryModel(gallery_path))))
+            except KeyError:
+                status.setText(f"V pripravenej galérii FLUX chýba kresba pre „{name}“.")
+            except (QuincyError, OSError, ImportError, ValueError) as exc:
+                status.setText(f"Kartu sa nepodarilo vytvoriť. {exc}")
+
+    button.clicked.connect(export)
+    return widget

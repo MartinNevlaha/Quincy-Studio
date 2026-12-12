@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quincy-studio-sk"
+version = "0.0.1"
+description = "Slovak localization and offline authoring tools for the Landzo Quincy drawing robot"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+# Core (quincy_formats) is stdlib-only: no runtime dependencies.
+dependencies = []
+
+[project.scripts]
+quincy-studio-sk = "quincy_studio.cli:main"
+
+# Declarations only. Task 0 does not install anything; extras are opt-in.
+[project.optional-dependencies]
+audio-gpu = [
+    "torch>=2.0",
+    # OPEN GATE (ADR-004): OmniVoice config.json records transformers_version 5.3.0.
+    # Pin to the matching stack only after the synthesis smoke test passes;
+    # >=4.57 is a declaration, not a verified working environment.
+    "transformers>=4.57",
+    "omnivoice",
+    "soundfile>=0.12",
+]
+audio-cpu = [
+    # Lili uses the bundled phonemizer from the 1.13.8 runtime.
+    "sherpa-onnx==1.13.8",
+    "scipy>=1.13",
+]
+gui = [
+    "PySide6>=6.6",
+    "qrcode>=7.4",
+    "Pillow>=10.0",
+    "opencv-python>=4.9",
+    "reportlab>=4.0",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["quincy_formats*", "quincy_studio*"]
+
+# Loaded at runtime by quincy_studio.content.scripts via Path(__file__).
+[tool.setuptools.package-data]
+quincy_studio = ["content/scripts/*.json", "authoring/quickdraw_categories.tsv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Opt-in real synthesis smoke tests (ADR-012). No `addopts = -m 'not real_tts'`:
+# tests/test_audio_real_smoke.py gates on QUINCY_RUN_REAL_TTS=1 via a module-level
+# skipif, which keeps the default suite green without changing how pytest is
+# invoked. Passing `-m real_tts` on the command line selects them explicitly.
+markers = [
+    "real_tts: real TTS synthesis smoke test (requires QUINCY_RUN_REAL_TTS=1 and a matching model environment)",
+]

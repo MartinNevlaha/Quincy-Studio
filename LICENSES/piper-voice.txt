@@ -1,0 +1,15 @@
+Piper Slovak Lili, medium, retrained release
+https://huggingface.co/rhasspy/piper-voices/tree/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/sk/sk_SK/lili/medium
+The Piper Voices repository declares MIT. The pinned voice MODEL_CARD declares
+CC0 for its Slovak dataset from OHF-Voice (https://github.com/OHF-Voice/voice-datasets).
+
+The model was fine-tuned from hifi_tts_92, the voice of Cori Samuel (reader 92)
+from the Hi-Fi TTS Dataset by Evelina Bakhturina, Vitaly Lavrukhin, Boris
+Ginsburg and Yang Zhang. Hi-Fi TTS is available under CC BY 4.0.
+https://www.openslr.org/109/
+https://arxiv.org/abs/2104.01497
+https://creativecommons.org/licenses/by/4.0/
+
+Quincy adds sherpa-onnx metadata to the ONNX container and converts the
+single-code-point phoneme map into tokens.txt. The model weights are retained.
+The unmodified upstream model card and JSON are included alongside the model.

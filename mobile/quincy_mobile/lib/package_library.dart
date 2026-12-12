@@ -1,0 +1,73 @@
+import 'package:flutter/services.dart';
+
+class StudioPackage {
+  const StudioPackage({
+    required this.id,
+    required this.title,
+    required this.language,
+    required this.drawings,
+  });
+
+  factory StudioPackage.fromMessage(Map<Object?, Object?> data) =>
+      StudioPackage(
+        id: data['id'] as String,
+        title: data['title'] as String,
+        language: data['language'] as String,
+        drawings: List<String>.from(data['drawings'] as List),
+      );
+
+  final String id;
+  final String title;
+  final String language;
+  final List<String> drawings;
+}
+
+abstract interface class PackageLibrary {
+  Future<List<StudioPackage>> list();
+  Future<StudioPackage?> importPackage();
+  Future<bool> exportPackage(StudioPackage package);
+  Future<List<List<Offset>>> preview(String id, String path);
+}
+
+class AndroidPackageLibrary implements PackageLibrary {
+  const AndroidPackageLibrary();
+
+  static const _channel = MethodChannel('sk.quincy.mobile/library');
+
+  @override
+  Future<List<StudioPackage>> list() async {
+    final records = await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'list',
+    );
+    return (records ?? []).map(StudioPackage.fromMessage).toList();
+  }
+
+  @override
+  Future<StudioPackage?> importPackage() async {
+    final data = await _channel.invokeMapMethod<Object?, Object?>('import');
+    return data == null ? null : StudioPackage.fromMessage(data);
+  }
+
+  @override
+  Future<bool> exportPackage(StudioPackage package) async {
+    final saved = await _channel.invokeMethod<bool>('export', {
+      'id': package.id,
+      'title': package.title,
+    });
+    return saved ?? false;
+  }
+
+  @override
+  Future<List<List<Offset>>> preview(String id, String path) async {
+    final coordinates = await _channel.invokeListMethod<List<dynamic>>(
+      'preview',
+      {'id': id, 'name': path},
+    );
+    return (coordinates ?? []).map((stroke) {
+      return stroke.map((point) {
+        final pair = point as List;
+        return Offset((pair[0] as num).toDouble(), (pair[1] as num).toDouble());
+      }).toList();
+    }).toList();
+  }
+}
