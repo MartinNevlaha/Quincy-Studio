@@ -21,7 +21,7 @@ Licenčné texty sú v priečinku `LICENSES`. Desktop inštaluje oznámenia do
 | Python, NumPy, SciPy, Pillow, OpenCV, qrcode, ReportLab a ďalšie | Texty z konkrétnych balíkov a natívny inventár patria do priečinka `desktop-runtime` v inštalovaných oznámeniach. |
 | PyInstaller a NSIS | PyInstaller GPL s výnimkou pre generované aplikácie. NSIS používa zlib a ďalšie licencie podľa komponentu. [PyInstaller](https://pyinstaller.org/en/stable/license.html), [NSIS](https://nsis.sourceforge.io/License) |
 | Microsoft Visual C++ Runtime (Windows) | Redist DLL sú súčasťou lokálnej zostavy. Zodpovedajúce oprávnenie na redistribúciu koncovým používateľom treba overiť. [Podmienky Microsoftu](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files) |
-| QuincyVision 64 × 64 | Google Quick, Draw! CC BY 4.0, generované ilustrácie FLUX, Openclipart CC0 a inicializácia TorchVision ResNet-18 ImageNet-1K V1. [Pôvod a úpravy](LICENSES/quincyvision-training-data.txt) |
+| QuincyVision 64 × 64 | Google Quick, Draw! CC BY 4.0, generované ilustrácie FLUX, Openclipart CC0 a inicializácia TorchVision ResNet-18 ImageNet-1K V1 ([BSD-3-Clause](LICENSES/torchvision-BSD-3-Clause.txt)). [Pôvod a úpravy](LICENSES/quincyvision-training-data.txt) |
 | QuincyDraw | Google Quick, Draw! CC BY 4.0 a ilustrácie generované FLUX. [Pôvod a úpravy](LICENSES/quincydraw-training-data.txt) |
 | QuincyVision Mobile 32 × 32 | Samostatný INT8 model. Testy zahŕňali obrázky od OpenMoji a generované ilustrácie. [Atribúcia testovacích dát](LICENSES/quincyvision-mobile.txt) |
 | Android Whisper | KInIT Whisper Tiny SK Apache-2.0. Konverzia na GGML a kvantizácia Q5_1 cez whisper.cpp (MIT). [Pôvod a úpravy](LICENSES/speech-model.txt) |
@@ -29,6 +29,5 @@ Licenčné texty sú v priečinku `LICENSES`. Desktop inštaluje oznámenia do
 | Gradle Wrapper | Gradle 9.5.0, Apache-2.0. [Zdroj](https://github.com/gradle/gradle/tree/v9.5.0) |
 
 Lokálne testovacie inštalátory nemajú pridelené povolenie na verejnú distribúciu.
-Pred zverejnením binárnych súborov treba uzavrieť práva k predtrénovanému
-TorchVision checkpointu a doložiť zodpovedajúce zdroje, konfigurácie a podmienky
-redistribúcie presných natívnych knižníc. [Podmienky váh TorchVision](https://docs.pytorch.org/vision/stable/models.html)
+Pred zverejnením natívnych inštalátorov treba doložiť zodpovedajúce zdroje,
+konfigurácie a podmienky redistribúcie presných natívnych knižníc.

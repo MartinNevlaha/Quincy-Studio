@@ -58,21 +58,39 @@ def rasterize_strokes(strokes: list[PathPoints], *, image_size: int = VISION_IMA
     width = float(max(high - low))
     if not math.isfinite(width) or width <= 1e-9:
         return None
-    canvas = np.zeros((_VISION_RASTER_SIZE, _VISION_RASTER_SIZE), dtype=np.uint8)
     center = low + (high - low) / 2
-    polylines = []
-    for stroke in strokes:
-        if not stroke:
-            continue
-        normalized = (np.asarray(stroke) - center) * (52 / width) + 31.5
-        line = np.rint(normalized * 16).astype(np.int32)
-        if len(line) == 1:
-            cv2.circle(canvas, tuple(line[0]), 14, 255, -1, cv2.LINE_AA, 4)
-        else:
-            polylines.append(line)
-    if polylines:
-        cv2.polylines(canvas, polylines, False, 255, 2, cv2.LINE_AA, 4)
-    ink = ((canvas.astype(np.uint16) + 42) // 85).astype(np.float32) / 3
+    paths = [(np.asarray(stroke) - center) * (52 / width) + 31.5 for stroke in strokes if len(stroke)]
+
+    def render(scale):
+        size = _VISION_RASTER_SIZE * scale
+        canvas = np.zeros((size, size), dtype=np.uint8)
+        lines = []
+        for path in paths:
+            # Align pixel centers when drawing on the larger canvas.
+            coords = path if scale == 1 else (path + 0.5) * scale - 0.5
+            line = np.rint(coords * 16).astype(np.int32)
+            if len(line) == 1:
+                cv2.circle(canvas, tuple(line[0]), 14 * scale, 255, -1, cv2.LINE_AA, 4)
+            else:
+                lines.append(line)
+        if lines:
+            cv2.polylines(canvas, lines, False, 255, 2 * scale, cv2.LINE_AA, 4)
+        if scale > 1:
+            canvas = cv2.resize(canvas, (_VISION_RASTER_SIZE, _VISION_RASTER_SIZE),
+                                interpolation=cv2.INTER_AREA)
+        return ((canvas.astype(np.uint16) + 42) // 85).astype(np.float32) / 3
+
+    ink = render(1)
+    if image_size == _VISION_RASTER_SIZE:
+        # Closely spaced motor samples repeatedly paint the same edge pixels.
+        # Blend the trained pen appearance with a coverage estimate at 4x.
+        steps = [np.linalg.norm(np.diff(path, axis=0), axis=1) for path in paths if len(path) > 1]
+        if steps:
+            lengths = np.concatenate(steps)
+            moving = lengths[lengths > 0]
+            if moving.size and np.median(moving) < 0.5:
+                ink = (ink + render(4)) * 0.5
+        return ink
     return cv2.resize(ink, (image_size, image_size), interpolation=cv2.INTER_AREA)
 
 

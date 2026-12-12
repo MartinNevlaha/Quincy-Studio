@@ -12,6 +12,10 @@ V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inš
 
 ## Inštalácia
 
+**QuincyVision v1 je dostupný na GitHube.** Stiahnite si zdrojový ZIP Studia pre Windows alebo Linux s pribaleným modelom a opravou vykresľovania pôvodných PMD. Po rozbalení otvorte návod `QUINCYVISION.md`. [Vydanie a súbory na stiahnutie](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/quincyvision-345-v1) · [Návod na spustenie](QUINCYVISION.md)
+
+### Lokálne testovacie inštalátory
+
 | Platforma | Balík | Postup |
 | --- | --- | --- |
 | Windows x64 | `Quincy-Studio-Offline-Setup-x64.exe` | Otvorte inštalátor, dokončite inštaláciu a nájdite **Quincy Studio** v ponuke Štart. Miestna testovacia zostava je nepodpísaná, takže Windows môže zobraziť upozornenie. |
@@ -66,7 +70,7 @@ Na presun lekcie do telefónu preneste súbor `.quincy` a otvorte ho v galérii 
 
 ## Lokálne modely a overenie
 
-- **QuincyVision pre desktop** spracúva sivý vstup 64 × 64 a rozlišuje 345 kategórií. Výsledok **82,53 %** znamená 36 447 správnych prvých odhadov zo 44 160 obrázkov na testovacej sade Google Quick, Draw!
+- **QuincyVision v1 pre desktop** spracúva sivý vstup 64 × 64 a rozlišuje 345 kategórií. Prvý odhad bol správny pri **83,68 %** z 56 156 odložených kresieb QuickDraw. Po oprave vykresľovania Studio správne rozpoznalo **12 z 19** motívov z pôvodnej anglickej SD karty.
 - **QuincyVision pre Android** používa samostatnú ilustrátorskú verziu s rozlíšením 32 × 32 vo formáte INT8 pre LiteRT. **KInIT Whisper Tiny SK** prepisuje slovenskú reč priamo v zariadení.
 - **Piper Lili** vytvára slovenský hlas lokálne. Studio ho pre robota ukladá ako mono PCM s frekvenciou 16 kHz.
 
@@ -133,6 +137,6 @@ QR kód `!A<priečinok>` odkazuje na sedemznakový priečinok na karte, napríkl
 
 Quincy Studio a Quincy Mobile nadväzujú na otvorenú špecifikáciu projektu AnykeyNL/Quincy od Richarda Garsthagena a ďalších prispievateľov. Kód projektu je pod licenciou Apache-2.0. Čistý zdrojový export používa syntetické príklady a pôvodné SD karty ostávajú súkromným referenčným materiálom.
 
-Miestne binárne zostavy majú samostatné licenčné podklady pre modely a natívne knižnice. Pred verejným binárnym vydaním zostáva doložiť oprávnenia k predtrénovaným váham QuincyVision a zodpovedajúce zdroje a podmienky distribúcie natívnych knižníc. Slovenská aktualizácia pôvodného obsahu je súčasťou súkromných testovacích balíkov.
+Miestne binárne zostavy majú samostatné licenčné podklady pre modely a natívne knižnice. Verejné vydanie QuincyVision obsahuje oznámenia k modelu. Pred vydaním natívnych inštalátorov zostáva doložiť zodpovedajúce zdroje a podmienky distribúcie natívnych knižníc. Slovenská aktualizácia pôvodného obsahu je súčasťou súkromných testovacích balíkov.
 
 [Licencia projektu](LICENSE) · [Licenčné oznámenia](THIRD_PARTY_NOTICES.md) · [Pôvodný projekt](https://github.com/AnykeyNL/Quincy)

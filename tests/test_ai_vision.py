@@ -115,3 +115,14 @@ def test_vision_calibration_consumes_scores_from_evaluation_path():
     temperature, threshold = _calibrate(scores, torch.tensor([0, 0, 0, 1]), 0.75)
     assert temperature == pytest.approx(2 / 1.098612, rel=0.01)
     assert threshold == pytest.approx(0.75, rel=0.01)
+
+
+def test_dense_pmd_parallel_strokes_remain_distinguishable():
+    import numpy as np
+    from quincy_studio.ai.vision import rasterize_strokes
+
+    # In the normalized raster the pen centers are 4.5 pixels apart.
+    strokes = [[(x, y) for x in np.linspace(0, 52, 401)] for y in (-2.25, 2.25)]
+    ink = rasterize_strokes(strokes, image_size=64)
+    assert ink[29, 30] > 0.9 and ink[34, 30] > 0.9
+    assert ink[31:33, 30].max() <= 0.6
