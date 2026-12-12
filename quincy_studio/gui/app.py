@@ -2,7 +2,7 @@
 
 No PySide6 symbol is imported at module import time; ``create_app`` and
 ``build_main_window`` are the only entry points. The UI is Slovak-first,
-offline-only and marks unverified drawing semantics as HVP.
+offline-first and marks unverified drawing semantics as HVP.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from .project_editor import build_project_editor
 from .scenario_editor import build_scenario_editor
 from .sd_dashboard import build_sd_dashboard, build_validation_report
 from .studio_home import build_studio_home, build_studio_shell
+from .updates import build_update_checker
 from .widgets import build_drawing_editor, build_simulator
 
 _MODELS = Path(__file__).resolve().parents[2] / "models"
@@ -41,7 +42,8 @@ def _build_menu(window, groups):
             action.setObjectName(name)
             if shortcut:
                 action.setShortcut(QKeySequence(shortcut))
-            action.triggered.connect(callback)
+            if callback is not None:
+                action.triggered.connect(callback)
             menu.addAction(action)
             actions[name] = action
     return actions
@@ -163,6 +165,7 @@ def build_main_window(
         ("studioGoSd", "Pamäťová karta", dashboard),
     )))
 
+    window.update_checker = build_update_checker(window)
     actions = _build_menu(window, (
         ("&Súbor", (
             ("studioHomeAction", "Úvod", "Ctrl+Home", focus(home)),
@@ -185,7 +188,17 @@ def build_main_window(
             ("openDrawingSimulator", "Simulátor pohybu ramien", "", focus(simulator)),
             ("openCardSimulator", "Simulátor celej karty", "", focus(card_simulator)),
         )),
+        ("&Pomocník", (
+            ("checkStudioUpdates", "Skontrolovať aktualizácie…", "", window.update_checker.check),
+            ("automaticStudioUpdates", "Kontrolovať aktualizácie automaticky", "", None),
+        )),
     ))
+    automatic_updates = actions["automaticStudioUpdates"]
+    automatic_updates.setCheckable(True)
+    automatic_updates.setChecked(window.update_checker.automatic_enabled())
+    automatic_updates.toggled.connect(window.update_checker.set_automatic)
+    automatic_updates.setEnabled(window.update_checker.available)
+    actions["checkStudioUpdates"].setEnabled(window.update_checker.available)
     sd_actions = {
         "sdChooseTarget": "chooseSdTarget", "sdBackupCreate": "backupSd", "sdValidate": "validateSd",
         "sdPreview": "previewSd", "sdWrite": "writeSd", "sdRestore": "restoreSd",
@@ -203,7 +216,8 @@ def build_main_window(
     dashboard.cardDetected.connect(show_inserted_card)
     dashboard.actionAvailabilityChanged.connect(update_sd_menu)
     update_sd_menu(dashboard.availability())
-    window.statusBar().showMessage("Funguje bez internetu")
+    version = window.update_checker.version
+    window.statusBar().showMessage(f"Verzia {version} · Funguje bez internetu" if version else "Funguje bez internetu")
     return window
 
 
@@ -212,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     app = create_app(argv)
     window = build_main_window()
     window.show()
+    window.update_checker.start()
     return app.exec()
 
 

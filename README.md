@@ -8,22 +8,24 @@
 
 V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inštalácii stačí bežný procesor. Tvorba lekcie, slovenský hlas a rozpoznávanie kresieb fungujú bez účtu a internetu.
 
-[Inštalácia](#inštalácia) · [Prvá lekcia](#prvá-lekcia-pre-robota) · [Slovenčina na SD karte](#inštalácia-slovenčiny-do-robota) · [Android](#quincy-mobile-na-androide) · [Pre vývojárov](#spustenie-zo-zdrojov)
+[Inštalácia](#inštalácia) · [Aktualizácie](#aktualizácie-studia) · [Prvá lekcia](#prvá-lekcia-pre-robota) · [Slovenčina na SD karte](#inštalácia-slovenčiny-do-robota) · [Android](#quincy-mobile-na-androide) · [Pre vývojárov](#spustenie-zo-zdrojov)
 
 ## Inštalácia
 
-**QuincyVision v1 je dostupný na GitHube.** Stiahnite si zdrojový ZIP Studia pre Windows alebo Linux s pribaleným modelom a opravou vykresľovania pôvodných PMD. Po rozbalení otvorte návod `QUINCYVISION.md`. [Vydanie a súbory na stiahnutie](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/quincyvision-345-v1) · [Návod na spustenie](QUINCYVISION.md)
+Pre prvé spustenie na Windows alebo Linuxe je dostupný zdrojový ZIP s pribaleným
+modelom QuincyVision. Rozbaľte ho a otvorte návod `QUINCYVISION.md`.
+[Quincy Studio ZIP s modelom](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.1/Quincy-Studio-0.9.1-source.zip) · [Návod na spustenie](QUINCYVISION.md)
 
-### Lokálne testovacie inštalátory
+## Aktualizácie Studia
 
-| Platforma | Balík | Postup |
-| --- | --- | --- |
-| Windows x64 | `Quincy-Studio-Offline-Setup-x64.exe` | Otvorte inštalátor, dokončite inštaláciu a nájdite **Quincy Studio** v ponuke Štart. Miestna testovacia zostava je nepodpísaná, takže Windows môže zobraziť upozornenie. |
-| Linux x86-64 | `Quincy-Studio-Offline-amd64.deb` | Otvorte súbor v správcovi balíkov a nainštalujte ho. Aplikáciu potom nájdete v ponuke aplikácií. Balík potrebuje glibc 2.39 alebo novšiu, napríklad Ubuntu 24.04. |
-| Telefón alebo tablet ARM64 s Androidom 8.0 a novším | `Quincy-Mobile-arm64-v8a-test.apk` | Otvorte APK v telefóne a pri výzve povoľte inštaláciu z aplikácie, v ktorej ste súbor otvorili. |
-| Emulátor Androidu x86_64 | `Quincy-Mobile-x86_64-test.apk` | Nainštalujte APK do emulátora, napríklad príkazom `adb install`. |
+**Verzia 0.9.1** je aktualizácia pre už nainštalované Quincy Studio **0.9.0** na
+Windows x64 alebo Linuxe amd64. Obsahuje nový desktopový model QuincyVision aj
+opravu vykresľovania pôvodných PMD. [Aktualizácia v0.9.1](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.1)
 
-Androidové APK sú miestne testovacie zostavy s testovacím podpisom. Úplné desktopové balíky obsahujú slovenský hlas **Lili**, model kreslenia **QuincyDraw** a model rozpoznávania **QuincyVision**.
+V Studiu 0.9.0 zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte
+na automatickú kontrolu pri spustení. Studio ponúkne **Stiahnuť verziu 0.9.1**.
+Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB
+v Linuxe. Model bude dostupný v editore tlačidlom **Rozpoznať motív**.
 
 ## Prvá lekcia pre robota
 
@@ -37,7 +39,7 @@ V Studiu môžete vytvoriť aj samostatnú kartičku, upraviť kresbu, otvoriť 
 
 ## Inštalácia slovenčiny do robota
 
-Miestna zostava `0.0.1-5` obsahuje slovenskú aktualizáciu pre **kompatibilnú anglickú SD kartu Quincy s obsahom verzie `117`**. Aktualizuje systémové hlášky, výučbové lekcie a 26 úloh hláskovania. Sada obsahuje 588 zvukových klipov hlasu Lili.
+Miestna zostava `0.9.0` obsahuje slovenskú aktualizáciu pre **kompatibilnú anglickú SD kartu Quincy s obsahom verzie `117`**. Aktualizuje systémové hlášky, výučbové lekcie a 26 úloh hláskovania. Sada obsahuje 588 zvukových klipov hlasu Lili.
 
 1. Vložte kartu a počkajte na kontrolu a overenú zálohu.
 2. V časti **SD karta** kliknite na **Nainštalovať slovenčinu**. Studio overí verziu a súbory na karte.
@@ -137,6 +139,6 @@ QR kód `!A<priečinok>` odkazuje na sedemznakový priečinok na karte, napríkl
 
 Quincy Studio a Quincy Mobile nadväzujú na otvorenú špecifikáciu projektu AnykeyNL/Quincy od Richarda Garsthagena a ďalších prispievateľov. Kód projektu je pod licenciou Apache-2.0. Čistý zdrojový export používa syntetické príklady a pôvodné SD karty ostávajú súkromným referenčným materiálom.
 
-Miestne binárne zostavy majú samostatné licenčné podklady pre modely a natívne knižnice. Verejné vydanie QuincyVision obsahuje oznámenia k modelu. Pred vydaním natívnych inštalátorov zostáva doložiť zodpovedajúce zdroje a podmienky distribúcie natívnych knižníc. Slovenská aktualizácia pôvodného obsahu je súčasťou súkromných testovacích balíkov.
+Miestne binárne zostavy majú samostatné licenčné podklady pre modely a natívne knižnice. Verejné aktualizačné balíky využívajú natívne knižnice z už nainštalovaného Studia 0.9.0. Slovenská aktualizácia pôvodného obsahu je súčasťou súkromných testovacích balíkov.
 
 [Licencia projektu](LICENSE) · [Licenčné oznámenia](THIRD_PARTY_NOTICES.md) · [Pôvodný projekt](https://github.com/AnykeyNL/Quincy)

@@ -99,7 +99,7 @@ def test_offline_installer_stages_selected_vision_under_runtime_name(tmp_path, m
     voice.write_bytes(b"new voice")
     package_quincy_offline.stage_bundle(
         app, bundle, launcher=launcher, drawing_model=drawing, vision_model=candidate,
-        vision_notice=notice,
+        vision_notice=notice, version="0.9.0-3",
     )
 
     installed = bundle / "_internal/models/quincyvision"
@@ -109,3 +109,4 @@ def test_offline_installer_stages_selected_vision_under_runtime_name(tmp_path, m
     assert current.read_bytes() == b"default"
     assert (bundle / "_internal/models/piper" / package_quincy_offline.VOICE / voice.name).read_bytes() == b"new voice"
     assert (bundle / "_internal/licenses/THIRD_PARTY_NOTICES.md").is_file()
+    assert (bundle / "_internal/quincy-studio-version.txt").read_text() == "0.9.0-3\n"

@@ -22,6 +22,7 @@ if not __package__:
 
 from quincy_studio.packaging.quincy_pkg import unpack
 from quincy_studio.packaging.sd_slovak import SLOVAK_SD_PACKAGE, _update_description
+from quincy_studio.updates import STUDIO_VERSION_FILE
 
 LAUNCHER = "quincy-studio-sk-full"
 VISION_FILENAME = "quincyvision-345.onnx"
@@ -32,7 +33,7 @@ def stage_bundle(
     app_dir: Path, bundle: Path, *, launcher: str, drawing_model: Path,
     vision_model: Path | None = None, vision_notice: Path | None = None,
     voice_dir: Path | None = None, platform_notices: Path | None = None,
-    slovak_sd_package: Path | None = None,
+    slovak_sd_package: Path | None = None, version: str = VERSION,
 ) -> None:
     models = ROOT / "models"
     piper = voice_dir or models / "piper" / VOICE
@@ -59,7 +60,7 @@ def stage_bundle(
     bundled_internal = bundle / "_internal"
     bundled_internal.mkdir()
     for item in internal.iterdir():
-        if item.name == "models":
+        if item.name in {"models", STUDIO_VERSION_FILE}:
             continue
         destination = bundled_internal / item.name
         if item.is_dir():
@@ -67,6 +68,7 @@ def stage_bundle(
         else:
             copy2(item, destination, follow_symlinks=False)
 
+    (bundled_internal / STUDIO_VERSION_FILE).write_text(version + "\n", encoding="ascii")
     bundled_models = bundled_internal / "models"
     copytree(piper, bundled_models / "piper" / VOICE)
     (bundled_models / "quincydraw").mkdir()
@@ -148,7 +150,7 @@ def main() -> None:
             launcher=LAUNCHER if linux else f"{LAUNCHER}.exe", drawing_model=args.drawing_model,
             vision_model=args.vision_model, vision_notice=args.vision_notice,
             voice_dir=args.voice_dir, platform_notices=args.platform_notices,
-            slovak_sd_package=args.slovak_sd_package,
+            slovak_sd_package=args.slovak_sd_package, version=version,
         )
         if linux:
             build_deb(payload, artifact, version=version)

@@ -90,8 +90,7 @@ cestami k pripraveným artefaktom.
 python3 scripts/package_quincy_offline.py linux NATIVE_FULL QUINCYDRAW.onnx \
   output/Quincy-Studio-Offline-amd64.deb \
   --voice-dir models/piper/sk_SK-lili-medium \
-  --vision-model QUINCYVISION_64.onnx --platform-notices LINUX_RUNTIME_NOTICES \
-  --package-revision 5
+  --vision-model QUINCYVISION_64.onnx --platform-notices LINUX_RUNTIME_NOTICES
 ```
 
 Pre Windows zvoľte `windows`, natívnu Windows zostavu a cieľ
@@ -108,3 +107,27 @@ python3 scripts/package_slovak_sd.py LOCAL_EN LOCAL_SK output/Quincy-Slovak.quin
 Baliaci skript ho pridá pri zadaní `--slovak-sd-package output/Quincy-Slovak.quincy`.
 Pri skladaní používa iba zmenené súbory a kontrolné súčty. Lokálne odvodené
 lekcie sa spravujú oddelene od zdrojového exportu projektu.
+
+### Vydanie pre kontrolu aktualizácií
+
+Vytvorte stabilné vydanie v GitHub Releases s tagom zodpovedajúcim verzii v
+inštalátore, napríklad `v0.9.1`. Priložte inštalátory pod názvami
+`Quincy-Studio-Offline-Setup-x64.exe` a `Quincy-Studio-Offline-amd64.deb`.
+Studio ponúkne novšie vydanie iba vtedy, keď obsahuje súbor pre danú
+platformu. Samotný tag, koncept alebo predbežné vydanie ponuku nevyvolá.
+Pri vydaní použite balíky s podkladmi a licenciami schválenými na verejnú
+redistribúciu. [GitHub Releases](https://github.com/MartinNevlaha/Quincy-Studio/releases)
+
+
+### Aktualizačné balíky 0.9.1
+
+`scripts/package_quincy_update.py` zabalí spúšťač z natívneho buildu pre
+daný systém, ONNX, oznámenia a označenie verzie. Obe aktualizácie vyžadujú
+nainštalované Studio 0.9.0. Spúšťač sa zostavuje v rovnakom prostredí ako
+verzia 0.9.0, aby použil jej runtime. Pri Windows treba pred inštaláciou
+zavrieť Studio. Linuxový balík `quincy-studio-vision-update` presúva
+starú verziu svojich štyroch súborov cez `dpkg-divert`. Odinštalovanie
+aktualizácie ich vráti. Pred inštaláciou iného úplného balíka Quincy
+Studio v Linuxe najprv odinštalujte túto aktualizáciu.
+
+Úplné inštalátory sa lokálne zostavujú cez `scripts/package_quincy_offline.py`.
