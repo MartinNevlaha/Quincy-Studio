@@ -1,5 +1,9 @@
 # Quincy Studio SK a Quincy Mobile
 
+<p align="center">
+  <img src="mobile/quincy_mobile/assets/quincy_mascot.png" alt="Maskot Quincy Mobile kreslí hviezdu ceruzkou" width="300">
+</p>
+
 **Quincy Studio SK** je aplikácia pre Windows a Linux na tvorbu slovenských lekcií a kartičiek pre kresliaceho robota Landzo Quincy. **Quincy Mobile** je aplikácia pre Android, v ktorej deti vyfarbujú, hrajú sa s písmenami a číslami alebo skúšajú rozpoznávanie kresieb.
 
 V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inštalácii stačí bežný procesor. Tvorba lekcie, slovenský hlas a rozpoznávanie kresieb fungujú bez účtu a internetu.
