@@ -100,6 +100,7 @@ def test_update_menu_offers_download_only_after_matching_release(app_settings, m
     opened = []
     monkeypatch.setattr(updates, "RELEASES_URL", f"http://127.0.0.1:{server.server_port}/releases")
     monkeypatch.setattr(updates, "update_asset", lambda: LINUX)
+    monkeypatch.setattr(updates, "installed_version", lambda: "0.9.0")
     monkeypatch.setattr(gui.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()) or True)
     window = build_main_window()
     try:
