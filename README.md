@@ -66,6 +66,10 @@ Pri bežnom zápise Studio zobrazí plán zmien a pred potvrdením skontroluje z
 
 ## Quincy Mobile na Androide
 
+V telefóne otvorte **[Stiahnuť Quincy Mobile pre Android](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-0.3.2/Quincy-Mobile-Android.apk)** a nainštalujte stiahnutý súbor. Ak ste na PC, naskenujte QR kód fotoaparátom telefónu. [Návod pre telefón a tablet](mobile/quincy_mobile/README.md#inštalácia-do-telefónu-alebo-tabletu)
+
+<img src="docs/media/quincy-mobile-android-qr.png" alt="QR kód na stiahnutie Quincy Mobile" width="220">
+
 - **Vyfarbuj** otvorí omaľovánky priamo v aplikácii.
 - **Zahraj sa** ponúka úlohy s písmenami a číslami. Hra prispôsobuje náročnosť veku a postup ukladá v zariadení.
 - **Ukáž kresbu** skúsi pomenovať obrázok z fotoaparátu alebo súboru. Pri neistote to oznámi.
@@ -115,7 +119,7 @@ python -m quincy_studio.cli write "./pripraveny-obsah" --dest "/cesta/ku/karte" 
 
 Testy jadra a Studia spustíte príkazom `python -m pytest -q`. Testy simulátora spustíte príkazom `node --test tests/quincy_sd_simulator.test.cjs`. Referenčné testy SD kariet používajú súkromné kópie zadané v premennej `QUINCY_REFERENCE_SD_ROOTS`. Pre Flutter testy a prípravu Android APK použite návod Quincy Mobile.
 
-[Príprava offline desktopových balíkov](docs/distribution.md) · [Zostavenie pre Android](mobile/quincy_mobile/README.md#zostavenie-pre-android)
+[Príprava offline desktopových balíkov](docs/distribution.md) · [Zostavenie pre Android](mobile/quincy_mobile/BUILD.md)
 
 ## Formáty robota
 

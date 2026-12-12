@@ -1,8 +1,18 @@
 # Quincy Mobile pre Android
 
-Quincy Mobile je offline aplikácia s omaľovánkami, hrami a rozpoznávaním kresieb. Funguje na zariadeniach s Androidom 8.0 alebo novším. Balík ARM64 je určený pre kompatibilné telefóny a tablety. Variant x86_64 použite v emulátore.
+Quincy Mobile je aplikácia na vyfarbovanie, hry a rozpoznávanie kresieb.
+Funguje na bežných 64-bitových telefónoch a tabletoch s Androidom 8 alebo novším.
 
-[Návod pre Studio a SD kartu](../../README.md)
+## Inštalácia do telefónu alebo tabletu
+
+1. V telefóne klepnite na **[Stiahnuť Quincy Mobile](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-0.3.2/Quincy-Mobile-Android.apk)**. Ak čítate návod na počítači, otvorte v telefóne fotoaparát a namierte ho na QR kód.
+2. Otvorte stiahnutý súbor `Quincy-Mobile-Android.apk` a klepnite na **Inštalovať**.
+3. Ak si telefón vyžiada povolenie, klepnite na **Nastavenia** a pre tento prehliadač zapnite **Povoliť z tohto zdroja**. Vráťte sa na obrazovku inštalácie.
+
+![QR kód na stiahnutie Quincy Mobile](../../docs/media/quincy-mobile-android-qr.png)
+
+Po inštalácii otvorte aplikáciu **Quincy**. Vyfarbovanie, hry, hlas aj rozpoznávanie fungujú offline.
+[Návod Androidu na inštaláciu aplikácie zo súboru](https://support.google.com/pixelphone/answer/7391672) · [Návod pre Studio a SD kartu](../../README.md)
 
 ## Hry a kreslenie
 
@@ -22,42 +32,7 @@ Preneste do telefónu lekciu `.quincy` exportovanú zo Studia. V galérii ju otv
 - **Prečítať prepis** prečíta text hlasom Lili. Text sa dá aj označiť a skopírovať.
 - **Zastaviť čítanie** ukončí prehrávanie. Ukončí sa aj pri odchode z aplikácie.
 
-Na nahrávanie aplikácia potrebuje povolenie mikrofónu. Zvuk nahrávky a syntézy spracúva v pamäti. Pri rozpoznávaní z fotoaparátu analyzuje náhľad a jeho pixely po analýze neuchováva. Manifest testovacej zostavy nemá povolenie na internet.
-
-## Zostavenie pre Android
-
-Použite Flutter 3.50.2, Android SDK 36, NDK 27.1.12297006, JDK 17, CMake a Ninja. Podľa návodu najprv pripravte overené závislosti Whisperu, hlasu Lili a modelu rozpoznávania. [Android benchmark](../benchmark/README.md) · [Príprava hlasu Lili](../../docs/distribution.md#príprava-nového-hlasu)
-
-Z koreňa repozitára spustite prípravu natívnych knižníc a modelov. Skripty pri príprave overujú kontrolné súčty.
-
-```bash
-bash mobile/native_whisper/prepare_android.sh "$ANDROID_SDK_ROOT/ndk/27.1.12297006" \
-  output/mobile-benchmark/deps/whisper.cpp-1.8.2 \
-  output/mobile-benchmark/deps/ggml-kinit-tiny-sk-q5_1.bin \
-  output/mobile-app/native
-mkdir -p output/mobile-app/tts
-curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar \
-  -o output/mobile-app/tts/sherpa-onnx-1.13.8.aar
-bash mobile/prepare_piper_android.sh models/piper/sk_SK-lili-medium \
-  output/mobile-app/tts/sherpa-onnx-1.13.8.aar
-python3 mobile/prepare_vision_android.py
-cd mobile/quincy_mobile
-flutter pub get
-flutter build apk --release --target-platform android-arm64,android-x64 --split-per-abi
-```
-
-Súbory `app-arm64-v8a-release.apk` a `app-x86_64-release.apk` nájdete v `build/app/outputs/flutter-apk`. Táto miestna zostava používa testovací podpis Androidu. Príprava rozpoznávania vyžaduje Python s `onnx` a overené modely, knižnicu a záznamy konverzie z Android benchmarku.
-
-## Testy
-
-V priečinku `mobile/quincy_mobile` spustite `flutter analyze` a `flutter test`. Čítačku WAV môžete overiť aj samostatne pomocou Javy.
-
-```bash
-javac -d /tmp/quincy-wav-test \
-  android/app/src/main/java/sk/quincy/mobile/WavPcm.java \
-  android/app/src/test/java/sk/quincy/mobile/WavPcmTest.java
-java -cp /tmp/quincy-wav-test sk.quincy.mobile.WavPcmTest
-```
+Na nahrávanie aplikácia potrebuje povolenie mikrofónu. Zvuk nahrávky a syntézy spracúva v pamäti. Pri rozpoznávaní z fotoaparátu analyzuje náhľad a jeho pixely po analýze neuchováva. Po inštalácii fungujú modely v zariadení.
 
 ## Modely a licencie
 
@@ -66,3 +41,5 @@ java -cp /tmp/quincy-wav-test sk.quincy.mobile.WavPcmTest
 - **QuincyVision Mobile** používa ilustrátorský model 32 × 32 vo formáte INT8 pre LiteRT. Hlasové a obrazové modely sú súčasťou pripraveného APK.
 
 Oznámenia k priloženým knižniciam a modelom sú v priečinku `assets/licenses` v zostave. [Licenčné podklady](../../THIRD_PARTY_NOTICES.md)
+
+[Zostavenie a testy pre vývojárov](BUILD.md)
