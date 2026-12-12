@@ -131,3 +131,16 @@ aktualizácie ich vráti. Pred inštaláciou iného úplného balíka Quincy
 Studio v Linuxe najprv odinštalujte túto aktualizáciu.
 
 Úplné inštalátory sa lokálne zostavujú cez `scripts/package_quincy_offline.py`.
+
+
+### Plné balíky 0.9.1 s prvotným nastavením knižníc
+
+`scripts/package_quincy_fresh.py` balí Studio, modely a oznámenia. Runtime
+sa pri inštalácii na Windows alebo prvom spustení na Linuxe pripraví z
+verejných súborov upstream distribútorov. Stiahnuté súbory sa overujú cez
+SHA-256 uvedené v `quincy_studio/packaging/fresh/runtime-lock.json`. Python
+pre Windows príde z python.org a fonetické dáta z archívu Sherpa-ONNX.
+
+EXE je pre Windows x64. DEB je pre Ubuntu 24.04 amd64 so systémovým
+Pythonom 3.12. Pri vydaní ponechajte názvy aktualizačných balíkov 0.9.0.
+Balíky na čistú inštaláciu majú samostatné názvy s označením `Full`.

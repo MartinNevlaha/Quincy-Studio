@@ -12,9 +12,14 @@ V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inš
 
 ## Inštalácia
 
-Pre prvé spustenie na Windows alebo Linuxe je dostupný zdrojový ZIP s pribaleným
-modelom QuincyVision. Rozbaľte ho a otvorte návod `QUINCYVISION.md`.
-[Quincy Studio ZIP s modelom](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.1/Quincy-Studio-0.9.1-source.zip) · [Návod na spustenie](QUINCYVISION.md)
+Pri prvej inštalácii použite **Quincy Studio 0.9.1 Full**. Oba balíky už
+obsahujú nový QuincyVision, model kreslenia a slovenský hlas Lili.
+
+- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.1/Quincy-Studio-0.9.1-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
+- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.1/Quincy-Studio-0.9.1-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
+
+Po úvodnom nastavení funguje rozpoznávanie, kreslenie a hlas aj bez internetu.
+[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.1) · [Spustenie zo zdrojového ZIP-u](QUINCYVISION.md)
 
 ## Aktualizácie Studia
 
