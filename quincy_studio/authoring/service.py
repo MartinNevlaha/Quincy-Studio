@@ -30,7 +30,7 @@ from uuid import uuid4
 from quincy_formats import backup_sd_image, validate_content_set
 
 from quincy_studio.authoring.drawing_steps import drawing_steps
-from quincy_studio.authoring.lettering import LETTER_NAMES, draw_letter
+from quincy_studio.authoring.spelling import letter_cards, spelling_quiz
 from quincy_studio.authoring.nlp import CategoryMatch
 from quincy_studio.authoring.projects import (
     NoDrawableVariantError,
@@ -43,7 +43,7 @@ from quincy_studio.content.build import build_content, plan_audio_texts
 from quincy_studio.content.models import ContentProject
 from quincy_studio.packaging.builder import ContentValidationError, build_complete_sd_image
 from quincy_studio.packaging.quincy_pkg import pack
-from quincy_studio.qr.payload import format_payload, sk_answer_to_ascii
+from quincy_studio.qr.payload import format_payload
 from quincy_studio.qr.render import render_card_sheet
 
 # Re-exported so callers keep one import path for the authoring exceptions.
@@ -151,31 +151,17 @@ def export_card(
 
 
 def standalone_card(project: ContentProject) -> ContentProject:
-    """Self-contained drawing card. Answer with the initial and write it below the picture."""
+    """Teach a drawing in steps, then spell its complete Slovak name."""
     lesson, = project.lesson_specs
     quiz, = lesson.quizzes
     step, = lesson.steps
-    initial = project.title_sk[0].upper()
-    token = sk_answer_to_ascii(initial).lower()
-    spoken = LETTER_NAMES[initial]
     clue = quiz.prompt_sk
     if clue == "Ako sa volá obrázok, ktorý sme nakreslili?":
         clue = "Čo sme nakreslili?"
-    prompt = f"{clue} Prilož kartičku s prvým písmenom."
-    tip = f"Nájdi písmeno {spoken}, ako {project.title_sk}."
-    if not initial.isascii():
-        tip += f" Použi kartičku s písmenom {LETTER_NAMES[token.upper()]}."
-    if project.title_en == "saint_nicholas":
-        tip = "Em, ako mama, med a Mikuláš."
-    elif project.title_en == "snake":
-        tip = "Há, ako had, hora a hruška."
-    # FLUX drawings occupy y=11..17 cm. Even the tallest accent stays below them.
-    answer_drawing = draw_letter(initial, right=3.4, top=17.85, width=0.8, height=1.05, refine=True)
     lesson = replace(
-        lesson, prompt=None, drawing=answer_drawing,
+        lesson, prompt=None, drawing=None,
         steps=drawing_steps(step.drawing, project.title_sk, project.title_en),
-        quizzes=(replace(quiz, answer=token, prompt_sk=prompt, tip_sk=tip,
-                         wrong_sk="To nebolo ono. Skús to ešte raz."),),
+        quizzes=spelling_quiz(project.title_sk, clue),
     )
     return replace(project, lesson_specs=(lesson,))
 
@@ -190,7 +176,7 @@ def export_card_project(
     folder = "q" + uuid4().hex[:6]
     project = replace(project, card_folder=folder)
     project = standalone_card(project)
-    quiz, = project.lesson_specs[0].quizzes
+    cards = letter_cards([project.title_sk])
     destination = parent / f"Quincy-{folder}"
     with TemporaryDirectory(prefix=".quincy-card-", dir=parent) as temp:
         stage = Path(temp)
@@ -203,8 +189,8 @@ def export_card_project(
             raise ContentValidationError(validation.issues)
         pack(content.staging_root, bundle / "karticka.quincy", title=project.title_sk, projects=(project,))
         render_card_sheet(
-            [format_payload("A", folder), format_payload("B", quiz.answer)],
-            labels=[project.title_sk.capitalize(), f"Odpoveď · {project.title_sk[0].upper()}"], out_path=bundle / "qr.svg",
+            [format_payload("A", folder), *(format_payload("B", key) for key, _ in cards)],
+            labels=[project.title_sk.capitalize(), *(label for _, label in cards)], out_path=bundle / "qr.svg",
         )
         if base_card is not None:
             sd, backup = bundle / "sd", stage / "backup"

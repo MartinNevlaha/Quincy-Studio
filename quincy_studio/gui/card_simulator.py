@@ -468,15 +468,24 @@ def build_card_simulator(*, on_transfer=None, on_edit=None):
                 return
             self._status.setText(f"Kód kartičky {format_payload('A', folder).raw}")
             try:
-                events = tuple(preview_media(self._source.read_program(folder)))
+                program = self._source.read_program(folder)
+                events = tuple(preview_media(program))
+                questions = [line.number for line in program.lines if any(i.op == "C" for i in line.instructions)]
+                self._letters = ({number: f"Písmeno {i} z {len(questions)}" for i, number in enumerate(questions, 1)}
+                                 if len(questions) > 1 and questions == list(range(questions[0], questions[-1] + 1))
+                                 else {})
                 for event in events:
                     if event.kind == "drawing":
                         number = self._drawings.count() + 1
                         name = PurePosixPath(event.path).name
                         title = "Kresba po správnej odpovedi" if event.feedback else f"Kresba {number}"
+                        title = self._letters.get(event.line, title)
                         self._drawings.addItem(f"{title} · {name}", event)
                     else:
-                        item = QListWidgetItem(_sound_label(event))
+                        label = _sound_label(event)
+                        if event.line in self._letters:
+                            label = f"{self._letters[event.line]} · {label}"
+                        item = QListWidgetItem(label)
                         item.setData(Qt.ItemDataRole.UserRole, event)
                         item.setToolTip(event.path)
                         self._sounds.addItem(item)
@@ -606,6 +615,8 @@ def build_card_simulator(*, on_transfer=None, on_edit=None):
                 if event.kind == "button":
                     self._message("Čaká na tlačidlo", detail)
                 elif event.kind == "card":
+                    if event.line in self._letters:
+                        detail = f"{self._letters[event.line]} · {detail}"
                     self._message("Čaká na kartičku", detail)
                 else:
                     media = self._source.read_media(event)

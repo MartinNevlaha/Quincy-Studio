@@ -288,4 +288,62 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'Spelling keeps the picture, retries a wrong letter and follows every PMD',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      const path = 'cat0000/';
+      final turns = [
+        for (final (i, key) in ['M', 'A', 'C', 'K', 'A'].indexed)
+          LetterTurn(
+            key,
+            '${path}K$i.pmd',
+            'right$i',
+            'wrong$i',
+            'hint$i',
+            'start',
+          ),
+      ];
+      final library = TestLibrary(
+        StudioPackage(
+          id: '512e6db8407e',
+          title: 'mačka',
+          language: 'sk',
+          drawings: ['${path}S1.pmd', for (final t in turns) t.drawing],
+          spelling: {path: turns},
+        ),
+      );
+      await tester.pumpWidget(MaterialApp(home: GalleryPage(library: library)));
+      await tester.pumpAndSettle();
+      Future<void> tap(String caption) async {
+        final button = find.text(caption);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await tap('Importovať .quincy');
+      await tap('mačka');
+      await tap('Hláskovať názov obrázka');
+      expect(library.paths.last, 'start');
+      expect(find.text('Písmeno 1 z 5'), findsOneWidget);
+      await tap('C');
+      expect(find.text('Písmeno 1 z 5'), findsOneWidget);
+      expect(library.paths.last, 'wrong0');
+      await tap('Pomôcka');
+      expect(find.text('Skús písmeno M.'), findsOneWidget);
+      expect(library.paths.last, 'hint0');
+      for (final (i, t) in turns.indexed) {
+        await tap(t.letter);
+        expect(library.paths.last, 'right$i');
+      }
+      expect(find.text('Výborne, slovo je celé!'), findsOneWidget);
+      await tap('Ešte raz');
+      expect(find.text('Písmeno 1 z 5'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(library.stops, greaterThan(0));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

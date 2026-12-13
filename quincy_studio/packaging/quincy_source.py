@@ -31,9 +31,11 @@ def _drawing_record(value):
 
 
 def _quiz_record(quiz: QuizSpec) -> dict:
-    values = asdict(quiz)
-    if not quiz.private_tip:
-        del values["private_tip"]
+    values = {key: getattr(quiz, key) for key in _QUIZ_KEYS}
+    if quiz.drawing is not None:
+        values["drawing"] = _drawing_record(quiz.drawing)
+    if quiz.private_tip:
+        values["private_tip"] = True
     return values
 
 
@@ -108,11 +110,14 @@ def _decode_step(value) -> StepSpec:
 
 def _decode_quiz(value) -> QuizSpec:
     fields = (*_QUIZ_KEYS, "private_tip") if isinstance(value, dict) and "private_tip" in value else _QUIZ_KEYS
+    if isinstance(value, dict) and "drawing" in value:
+        fields = (*fields, "drawing")
     data = _record(value, "quiz", fields)
     private_tip = data.get("private_tip", False)
     if type(private_tip) is not bool:
         raise ValueError("private_tip must be a boolean")
-    return QuizSpec(*(_text(data[key], key, optional=key == "wrong_sk") for key in _QUIZ_KEYS), private_tip=private_tip)
+    return QuizSpec(*(_text(data[key], key, optional=key == "wrong_sk") for key in _QUIZ_KEYS),
+                    private_tip=private_tip, drawing=_decode_drawing(data.get("drawing")))
 
 
 def _decode_branch(value) -> StoryBranch:

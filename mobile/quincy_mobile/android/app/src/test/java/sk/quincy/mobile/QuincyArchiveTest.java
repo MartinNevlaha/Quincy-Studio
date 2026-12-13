@@ -17,6 +17,18 @@ public final class QuincyArchiveTest {
     }
 
     public static void main(String[] args) throws Exception {
+        String prompt = "{[P:/cat0000/K00.snd]}\n";
+        String turn = "{[C:c][a:/cat0000/K01.snd][b:/Effects/WS.snd][c:/cat0000/K01.pmd][e:/Effects/Tips/U10C.snd]}\n";
+        var files = new java.util.HashMap<String,String>();
+        for (String file : List.of("cat0000/K00.snd", "cat0000/K01.snd", "cat0000/K01.PMD", "Effects/WS.snd", "Effects/Tips/U10C.snd")) {
+            files.put(file.toLowerCase(java.util.Locale.ROOT), file);
+        }
+        var turns = QuincyArchive.spellingTurns(prompt + turn + turn, "cat0000/", files);
+        if (turns.size() != 2 || !turns.get(0).get("letter").equals("C")
+                || !turns.get(1).get("drawing").equals("cat0000/K01.PMD")
+                || !QuincyArchive.spellingTurns(prompt + turn + prompt + turn, "cat0000/", files).isEmpty()) {
+            throw new AssertionError("Spelling order, case or quiz isolation");
+        }
         File fixture = new File(args[0]);
         QuincyArchive.Lesson lesson = QuincyArchive.verify(fixture);
         if (!"Ovocie".equals(lesson.title()) || lesson.drawings().isEmpty()) {

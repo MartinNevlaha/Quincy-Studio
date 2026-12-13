@@ -195,6 +195,16 @@ class RecordingsState extends State<Recordings> {
         }
       }
     }
+    final turns = widget.package.spelling[folder];
+    if (turns != null && turns.isNotEmpty) {
+      stepLabels[turns.first.prompt] = 'Začiatok hláskovania';
+      for (final (i, turn) in turns.indexed) {
+        final label = '${i + 1}. písmeno · ${turn.letter}';
+        stepLabels[turn.correct] = '$label · Správne';
+        stepLabels[turn.wrong] = '$label · Ďalší pokus';
+        stepLabels[turn.tip] = '$label · Pomôcka';
+      }
+    }
     final sorted = [
       for (final path in _sounds)
         if (_folder(path) == folder) path,

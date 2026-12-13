@@ -186,7 +186,7 @@ class StrokePlayerState extends State<StrokePlayer>
                 image: true,
                 child: CustomPaint(
                   key: const Key('gallery-drawing'),
-                  painter: _PenPainter(_timeline, _clock, _started),
+                  painter: PenPainter(_timeline, _clock, _started),
                 ),
               ),
             ),
@@ -290,8 +290,15 @@ class StrokePlayerState extends State<StrokePlayer>
   }
 }
 
-class _PenPainter extends CustomPainter {
-  _PenPainter(this.timeline, this.clock, this.started) : super(repaint: clock);
+class PenPainter extends CustomPainter {
+  PenPainter(
+    this.timeline,
+    this.clock,
+    this.started, {
+    this.showGuide = true,
+    this.showPen = true,
+  }) : super(repaint: clock);
+  final bool showGuide, showPen;
   final StrokeTimeline timeline;
   final Animation<double> clock;
   final bool started;
@@ -316,6 +323,7 @@ class _PenPainter extends CustomPainter {
     for (int i = 0; i < timeline.count; i++) {
       final line = timeline._lines[i];
       final pending = drawing && i >= frame.index;
+      if (!showGuide && pending && (i > frame.index || frame.lifted)) break;
       ink.color = pending ? const Color(0xFFDCD9E5) : const Color(0xFF174E43);
       final metric = line.metric;
       if (metric == null) {
@@ -324,7 +332,7 @@ class _PenPainter extends CustomPainter {
         }
         canvas.drawCircle(line.first, 1.5 / scale, Paint()..color = ink.color);
       } else {
-        canvas.drawPath(line.path, ink);
+        if (!pending || showGuide) canvas.drawPath(line.path, ink);
         if (pending && i == frame.index && !frame.lifted) {
           ink.color = const Color(0xFF174E43);
           canvas.drawPath(
@@ -334,7 +342,7 @@ class _PenPainter extends CustomPainter {
         }
       }
     }
-    if (drawing) {
+    if (drawing && showPen) {
       final tip = frame.tip * _paper;
       final color = frame.lifted
           ? const Color(0xFFB6601D)
@@ -353,7 +361,9 @@ class _PenPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PenPainter oldDelegate) =>
+  bool shouldRepaint(PenPainter oldDelegate) =>
+      showGuide != oldDelegate.showGuide ||
+      showPen != oldDelegate.showPen ||
       timeline != oldDelegate.timeline ||
       started != oldDelegate.started ||
       clock != oldDelegate.clock;

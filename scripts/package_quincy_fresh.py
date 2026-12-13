@@ -58,7 +58,7 @@ def bundle_app(args, destination):
     if args.android_apk is not None:
         with args.android_apk.open("rb") as stream:
             if file_digest(stream, "sha256").hexdigest() != APK_SHA256:
-                raise ValueError("Expected the signed Quincy Mobile 0.3.3 release")
+                raise ValueError("Expected the signed Quincy Mobile 1.0.0 release")
         target = destination / APK_RELATIVE_PATH
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(args.android_apk, target)
@@ -152,7 +152,7 @@ def main():
     parser.add_argument("--drawing", type=Path, required=True)
     parser.add_argument("--voice", type=Path, required=True)
     parser.add_argument("--python-setup", type=Path)
-    parser.add_argument("--android-apk", type=Path, help="Signed public Quincy Mobile 0.3.3 APK")
+    parser.add_argument("--android-apk", type=Path, help="Signed public Quincy Mobile 1.0.0 APK")
     parser.add_argument("--slovak-sd-package", type=Path, help="Public v2 voice and lettering resource")
     args = parser.parse_args()
     output = args.output.resolve()

@@ -123,9 +123,10 @@ def test_four_live_flux_choices_export_only_selected_pmd_and_reopen(application,
             return lambda: None
         monkeypatch.setattr(card_authoring, "_play_pcm", play)
         sounds = window.findChild(QComboBox, "cardSounds")
-        assert sounds.count() == 7 and sounds.isEnabled()
+        assert sounds.count() == 25 and sounds.isEnabled()
         tiles[2].click()
         assert sounds.itemText(1) == "Krok 1 z 2"
+        assert "7. písmeno Š" in sounds.itemText(sounds.count() - 1)
         sounds.setCurrentIndex(1)
         window.findChild(QPushButton, "cardPlaySound").click()
         assert len(played) == 1

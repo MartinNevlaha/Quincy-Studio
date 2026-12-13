@@ -119,7 +119,10 @@ def _plan_quizzes(
         token = item.answer
         # Firmware maps a lowercase C: token to an UPPERCASE tip file
         # (apple00: C:a -> e:/Effects/Tips/TipA.snd); keep the spoken token as-is.
-        audio[prompt] = item.prompt_sk
+        # On spelling cards the previous success clip asks for the next letter.
+        if item.prompt_sk or item.drawing is None:
+            audio[prompt] = item.prompt_sk
+            lines.append(_wrap(f"[P:{prompt}]"))
         audio[correct] = item.correct_sk
         if item.wrong_sk is None:
             wrong = _WRONG_SND
@@ -131,15 +134,14 @@ def _plan_quizzes(
                 tip_name = (token if token.isalnum() else "x").upper()
                 tip = f"/Effects/Tips/Tip{tip_name}.snd"
                 audio[tip] = f"Tip: {item.tip_sk} {token}"
-            drawings[drawing] = _quiz_drawing(spec)
+            drawings[drawing] = item.drawing or _quiz_drawing(spec)
         else:
             wrong = f"/{folder}/L{index}Q{quiz_index}B.snd"
             tip = f"/{folder}/L{index}Q{quiz_index}T.snd"
             audio[wrong] = item.wrong_sk
             audio[tip] = item.tip_sk
-            drawings[drawing] = spec.drawing if spec.drawing is not None else _quiz_drawing(spec)
+            drawings[drawing] = item.drawing or spec.drawing or _quiz_drawing(spec)
         quiz = build_quiz_item(item.answer, correct, wrong, drawing, tip)
-        lines.append(_wrap(f"[P:{prompt}]"))
         lines.append(format_quiz_step(quiz))
         quizzes.append(quiz)
     return tuple(quizzes)

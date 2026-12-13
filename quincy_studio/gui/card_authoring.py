@@ -278,9 +278,12 @@ def build_card_authoring(*, flux_path: Path, on_export=None):
         voice = voices[index]
         sounds.blockSignals(True)
         sounds.clear()
-        labels = {"S00.snd": "Úvod", "L0Q0P.snd": "Hádanka", "L0Q0A.snd": "Správna odpoveď",
-                  "L0Q0B.snd": "Ďalší pokus", "L0Q0T.snd": "Pomôcka"}
-        count = len(voice.clips) - len(labels)
+        labels = {"S00.snd": "Úvod", "L0Q0P.snd": "Hádanka a hláskovanie"}
+        count = sum(file.startswith("L0S") for file in voice.clips)
+        letters = "".join(projects[index].title_sk.upper().split())
+        for i, letter in enumerate(letters):
+            for suffix, kind in (("A", "Správne"), ("B", "Ďalší pokus"), ("T", "Pomôcka")):
+                labels[f"L0Q{i}{suffix}.snd"] = f"{i + 1}. písmeno {letter} · {kind}"
         for file in voice.clips:
             label = labels.get(file)
             if label is None:
@@ -334,8 +337,8 @@ def build_card_authoring(*, flux_path: Path, on_export=None):
             return "Generovanie bolo zastavené."
         choices, recordings = result
         voices.extend(recordings)
-        set_voice(0)
         projects.extend(choices)
+        set_voice(0)
         for index, project in enumerate(projects):
             group.button(index).setIcon(_drawing_icon(project.lesson_specs[0].steps[0].drawing))
         generate.setText("Vygenerovať nové návrhy")
@@ -346,9 +349,9 @@ def build_card_authoring(*, flux_path: Path, on_export=None):
         save.setEnabled(True)
         strokes = projects[index].lesson_specs[0].steps[0].drawing.segments
         count = sum(file.startswith("L0S") for file in voice.clips)
-        initial = projects[index].title_sk[0].upper()
+        spelling = projects[index].title_sk.upper()
         status.setText(f"Návrh {index + 1} · Ťahy {len(strokes)} · Kroky s hlasom {count} · "
-                       f"Po správnej odpovedi Quincy dopíše písmeno {initial}.")
+                       f"Hláskovanie po písmenách · {spelling}")
 
     def saved(report):
         if on_export is not None:

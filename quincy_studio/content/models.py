@@ -56,6 +56,7 @@ class QuizSpec:
     tip_sk: str
     wrong_sk: str | None = None
     private_tip: bool = False
+    drawing: PmdDrawing | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,6 +6,7 @@ import 'drawing_sequence.dart';
 import 'package_library.dart';
 import 'recordings.dart';
 import 'stroke_player.dart';
+import 'spelling_page.dart';
 
 String _packageProblem(Object error) => switch (error is PlatformException
     ? error.code
@@ -17,6 +18,17 @@ String _packageProblem(Object error) => switch (error is PlatformException
   'package_conflict' => 'V galérii už je iný balík s rovnakým identifikátorom.',
   _ => 'S balíkom sa nepodarilo pracovať. Skúste to znova.',
 };
+
+Map<String, List<String>> pictureGroups(StudioPackage package) {
+  final letters = {
+    for (final turns in package.spelling.values)
+      for (final turn in turns) turn.drawing,
+  };
+  final pictures = package.drawings
+      .where((path) => !letters.contains(path))
+      .toList();
+  return drawingSequences(pictures.isEmpty ? package.drawings : pictures);
+}
 
 class GalleryPage extends StatefulWidget {
   const GalleryPage({super.key, this.library = const AndroidPackageLibrary()});
@@ -110,7 +122,7 @@ class _GalleryPageState extends State<GalleryPage> {
                     leading: const Icon(Icons.collections_bookmark_outlined),
                     title: Text(package.title),
                     subtitle: Text(
-                      'Kresby ${drawingSequences(package.drawings).length}   ·   Nahrávky ${package.sounds.length}',
+                      'Kresby ${pictureGroups(package).length}   ·   Nahrávky ${package.sounds.length}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
@@ -163,7 +175,33 @@ class _PackagePageState extends State<_PackagePage>
   }
 
   String? _selected;
-  late final _groups = drawingSequences(widget.package.drawings);
+  late final _groups = pictureGroups(widget.package);
+
+  List<LetterTurn>? get _turns {
+    final path = _selected;
+    if (path == null) return null;
+    final folder = path.substring(0, path.lastIndexOf('/') + 1);
+    final turns = widget.package.spelling[folder];
+    if (turns == null || turns.isEmpty || turns.any((t) => t.drawing == path)) {
+      return null;
+    }
+    return turns;
+  }
+
+  void _spell() {
+    _pause();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SpellingPage(
+          library: widget.library,
+          id: widget.package.id,
+          picture: _groups[_selected]!,
+          turns: _turns!,
+        ),
+      ),
+    );
+  }
+
   Future<DrawingSequence>? _outline;
   bool _saving = false;
 
@@ -265,6 +303,12 @@ class _PackagePageState extends State<_PackagePage>
                           ),
                       ],
                     ),
+                    if (_turns != null)
+                      OutlinedButton.icon(
+                        onPressed: _spell,
+                        icon: const Icon(Icons.abc),
+                        label: const Text('Hláskovať názov obrázka'),
+                      ),
                     const SizedBox(height: 8),
                     FutureBuilder<DrawingSequence>(
                       future: _outline,

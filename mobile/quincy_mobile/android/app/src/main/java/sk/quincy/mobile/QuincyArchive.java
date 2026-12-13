@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -38,7 +39,8 @@ final class QuincyArchive {
 
     private QuincyArchive() {}
 
-    record Lesson(String id, String title, String language, List<String> drawings, List<String> sounds) {
+    record Lesson(String id, String title, String language, List<String> drawings, List<String> sounds,
+                  Map<String, List<Map<String, String>>> spelling) {
         Map<String, Object> message() {
             Map<String, Object> values = new HashMap<>();
             values.put("id", id);
@@ -46,6 +48,7 @@ final class QuincyArchive {
             values.put("language", language);
             values.put("drawings", drawings);
             values.put("sounds", sounds);
+            values.put("spelling", spelling);
             return values;
         }
     }
@@ -106,10 +109,65 @@ final class QuincyArchive {
             Collections.sort(drawings);
             Collections.sort(sounds);
             return new Lesson(id, title, language, Collections.unmodifiableList(drawings),
-                    Collections.unmodifiableList(sounds));
+                    Collections.unmodifiableList(sounds), spelling(zip, names));
         } catch (JSONException error) {
             throw new IOException("invalid_package", error);
         }
+    }
+
+    // Read only the observed contiguous letter questions. Other quizzes stay
+    // independent. Use archive paths rather than inferring a word from its title.
+    private static final String CLIP = "([a-zA-Z0-9_./-]{1,160}\\.snd)";
+    private static final Pattern INTRO = Pattern.compile("\\{\\[P:/" + CLIP + "\\](?:\\[B:\\])?\\}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TURN = Pattern.compile(
+            "\\{\\[C:([A-Za-z])\\]\\[a:/" + CLIP + "\\]\\[b:/" + CLIP
+            + "\\]\\[c:/([a-zA-Z0-9_./-]{1,160}\\.pmd)\\]\\[e:/" + CLIP + "\\]\\}", Pattern.CASE_INSENSITIVE);
+
+    static List<Map<String, String>> spellingTurns(String program, String folder, Map<String, String> files) {
+        List<Map<String, String>> turns = new ArrayList<>();
+        String prompt = null;
+        for (String line : program.split("\\r?\\n")) {
+            line = line.trim();
+            if (line.isEmpty()) continue;
+            var question = TURN.matcher(line);
+            if (!question.matches()) {
+                if (!turns.isEmpty()) break;
+                var intro = INTRO.matcher(line);
+                prompt = intro.matches() ? files.get(intro.group(1).toLowerCase(Locale.ROOT)) : null;
+                continue;
+            }
+            if (prompt == null || turns.size() == 32) return Collections.emptyList();
+            Map<String, String> step = new HashMap<>();
+            step.put("letter", question.group(1).toUpperCase(Locale.ROOT));
+            step.put("prompt", prompt);
+            int i = 2;
+            for (String role : new String[]{"correct", "wrong", "drawing", "tip"}) {
+                String path = files.get(question.group(i++).toLowerCase(Locale.ROOT));
+                if (path == null) return Collections.emptyList();
+                if (role.equals("drawing") && !path.startsWith(folder)) return Collections.emptyList();
+                step.put(role, path);
+            }
+            turns.add(step);
+        }
+        return turns.size() >= 2 ? turns : Collections.emptyList();
+    }
+
+    private static Map<String, List<Map<String, String>>> spelling(ZipFile zip, Set<String> names) throws IOException {
+        Map<String, String> files = new HashMap<>();
+        for (String name : names) files.put(name.toLowerCase(Locale.ROOT), name);
+        Map<String, List<Map<String, String>>> result = new HashMap<>();
+        long remaining = MAX_METADATA_BYTES;
+        for (String name : names) {
+            if (!name.toLowerCase(Locale.ROOT).endsWith("/01.ias")) continue;
+            ZipEntry entry = zip.getEntry(name);
+            if (entry.getSize() > Math.min(65536, remaining)) continue;
+            remaining -= entry.getSize();
+            String folder = name.substring(0, name.lastIndexOf('/') + 1);
+            String program = new String(readBytes(zip, entry, 65536, "bad_preview"), StandardCharsets.US_ASCII);
+            var turns = spellingTurns(program, folder, files);
+            if (!turns.isEmpty()) result.put(folder, turns);
+        }
+        return result;
     }
 
     static List<List<List<Double>>> preview(File path, String name) throws IOException {

@@ -5,7 +5,7 @@ Funguje na telefónoch a tabletoch ARM64 s Androidom 8 alebo novším.
 
 ## Inštalácia do telefónu alebo tabletu
 
-1. V telefóne klepnite na **[Stiahnuť Quincy Mobile](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-0.3.3/Quincy-Mobile-Android.apk)**. Ak čítate návod na počítači, otvorte v telefóne fotoaparát a namierte ho na QR kód.
+1. V telefóne klepnite na **[Stiahnuť Quincy Mobile](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.0/Quincy-Mobile-Android.apk)**. Ak čítate návod na počítači, otvorte v telefóne fotoaparát a namierte ho na QR kód.
 2. Otvorte stiahnutý súbor `Quincy-Mobile-Android.apk` a klepnite na **Inštalovať**.
 3. Ak si telefón vyžiada povolenie, klepnite na **Nastavenia** a pre tento prehliadač zapnite **Povoliť z tohto zdroja**. Vráťte sa na obrazovku inštalácie.
 
@@ -29,7 +29,9 @@ V časti **Pre dospelých → Otvoriť galériu → Importovať .quincy** otvort
 
 Simuláciu môžete pozastaviť, posunúť, zopakovať alebo zmeniť rýchlosť. Čas kreslenia je približný. V časti **Nahrávky** si môžete samostatne prehrať aj úvod, hádanku, pomôcku a odpoveď. Podporované sú zvuky Quincy do 120 sekúnd na nahrávku. Pri exporte zostáva pôvodný balík nedotknutý.
 
-Aktualizujte iba aplikáciou s rovnakým podpisom. Verejná APK 0.3.3 aktualizuje verejnú 0.3.2. Ak máte testovaciu verziu, použite aktualizáciu s rovnakým testovacím podpisom. Odinštalovaním by ste mohli stratiť galériu aj postup v hrách.
+V **Galérii** vyberte obrázok z novej kartičky alebo lekcie zo Studia 1.0.0. Stlačte **Hláskovať názov obrázka**. Zo zobrazených písmen vyberajte ďalšie písmeno názvu. Tlačidlom **Pomôcka** si môžete nechať poradiť. Po každej správnej voľbe sa pod obrázkom dokreslí príslušné písmeno vrátane diakritiky. Pri **MAČKA** vyberte **M → A → C → K → A**. Staršie balíky s jedinou otázkou zachovajú pôvodný priebeh.
+
+Aktualizujte iba aplikáciou s rovnakým podpisom. Verejná APK 1.0.0 aktualizuje verejné verzie 0.3.2 a 0.3.3. Ak máte testovaciu verziu, použite aktualizáciu s rovnakým testovacím podpisom. Odinštalovaním by ste mohli stratiť galériu aj postup v hrách.
 
 - **Nahrať hlas** nahráva najviac 15 sekúnd a prepíše slovenskú reč priamo v zariadení.
 - **Otvoriť zvukový súbor (WAV)** prijíma mono PCM16 pri 16 kHz a dĺžku od 0,25 do 15 sekúnd.

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from quincy_formats.kinematics import angles_to_coord
+from quincy_studio.authoring.spelling import letter_cards
 from quincy_studio.qr.payload import format_payload
 from quincy_studio.qr.render import qr_matrix
 
@@ -138,5 +139,14 @@ def write_lesson_pdfs(lesson: GeneratedLesson, worksheet: Path, coloring: Path) 
         _qr(work, format_payload("B", activity.answer).raw, activity.title,
             _MARGIN + column * (usable / 3), y - row * 116)
     work.showPage()
+    letters = letter_cards(activity.title for activity in lesson.activities)
+    for start in range(0, len(letters), 20):
+        y = _header(work, title, "Hláskovanie", width=width, height=height)
+        y = _paragraph(work, "Spusti kartičku obrázka. Po kreslení prikladaj písmená v poradí. "
+                       "Rovnakú kartičku môžeš použiť viackrát.", _MARGIN, y, usable) - 18
+        for i, (token, label) in enumerate(letters[start:start + 20]):
+            row, column = divmod(i, 4)
+            _qr(work, format_payload("B", token).raw, label, _MARGIN + column * usable / 4, y - row * 121)
+        work.showPage()
     work.save()
     book.save()

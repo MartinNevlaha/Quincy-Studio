@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from quincy_formats import PmdDrawing, backup_sd_image, validate_content_set
 from quincy_studio.authoring.drawing_steps import drawing_steps
 from quincy_studio.authoring.lettering import draw_letter
+from quincy_studio.authoring.spelling import spelling_quiz
 from quincy_studio.authoring.nlp import match_category, normalize_input
 from quincy_studio.authoring.projects import build_card_project
 from quincy_studio.authoring.quincydraw import DrawingModel
@@ -104,7 +105,7 @@ def generate_lesson(topic: str, *, age: int, minutes: int, model: DrawingModel, 
         answer_mark = draw_letter(token.upper(), 3.4, 17.85, 0.8, 1.05, refine=True)
         lessons.append(LessonSpec(None, steps, (quiz,), drawing=answer_mark))
         standalone = ContentProject("sk", ContentCategory.DRAWING, card_folder, text.name_sk, category.key,
-                                    (LessonSpec(None, practice),))
+                                    (LessonSpec(None, practice, spelling_quiz(text.name_sk, text.riddle_sk)),))
         activities.append(Activity(text.name_sk, standalone, drawing, text.riddle_sk, exercise, token))
 
     first = activities[0]

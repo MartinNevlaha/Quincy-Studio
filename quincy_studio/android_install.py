@@ -13,8 +13,8 @@ from threading import Event, Thread
 
 APK_NAME = "Quincy-Mobile-arm64.apk"
 APK_RELATIVE_PATH = Path("mobile") / APK_NAME
-APK_SHA256 = "95f6fbb61d55a61f2c2ecee5ae8dfda214adc91ec671d6dbf587aa6364d84ad7"
-TEST_APK_SHA256 = "124e91b9831bef6f0aa108e66aab6692cd3593963755760ca679d24251c6f413"
+APK_SHA256 = "84edf5bd57f27b0aecb8de0b7e22c6c72d7c5264e09ee04d4abcb5c90ccf50a7"
+TEST_APK_SHA256 = "86940c63a2aac1b8d50af6c251784322c9673feb3f4e63f85746318e7c404d47"
 
 
 def _apk_digest(path: Path) -> str:
@@ -30,11 +30,11 @@ def android_builds(apk: Path) -> list[tuple[str, Path, str]]:
     digest = _apk_digest(apk)
     if not digest:
         return []
-    signed = ("Quincy Mobile 0.3.3 · verejná verzia", "Quincy-Mobile-0.3.3-arm64.apk")
+    signed = ("Quincy Mobile 1.0.0 · verejná verzia", "Quincy-Mobile-1.0.0-arm64.apk")
     if digest == APK_SHA256:
         return [(signed[0], apk, signed[1])]
     if digest == TEST_APK_SHA256:
-        builds = [("Quincy Mobile 0.3.3 · testovací podpis", apk, "Quincy-Mobile-0.3.3-test-arm64.apk")]
+        builds = [("Quincy Mobile 1.0.0 · testovací podpis", apk, "Quincy-Mobile-1.0.0-test-arm64.apk")]
         public = apk.with_name("Quincy-Mobile-Android.apk")
         if _apk_digest(public) == APK_SHA256:
             builds.insert(0, (signed[0], public, signed[1]))

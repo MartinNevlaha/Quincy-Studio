@@ -35,8 +35,8 @@ Lokálne testovacie inštalátory nemajú pridelené povolenie na verejnú distr
 Pred zverejnením natívnych inštalátorov treba doložiť zodpovedajúce zdroje,
 konfigurácie a podmienky redistribúcie presných natívnych knižníc.
 
-## Verejné balíky Studio 0.9.8
+## Verejné balíky Studio 1.0.0
 
 Balíky vytvorené cez `scripts/package_quincy_fresh.py` inštalujú potrebné knižnice z ich distribučných zdrojov pri prvom nastavení. Používajú slovenský hlas [Lili](LICENSES/piper-voice.txt). Sada pre obsah verzie 117 pridáva nové syntetické pokyny v slovenčine a písmená Studia. Kresby a programy dodané s robotom sa čítajú z miestnej zálohy používateľa.
 
-Pribalený [Quincy Mobile 0.3.3](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/quincy-mobile-0.3.3) je verejný podpísaný súbor APK pre ARM64. Oznámenia obsahuje aj samotná aplikácia. K dispozícii sú [zdroje natívnych komponentov](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-0.3.3/Quincy-Mobile-Native-Sources.tar) a [zdrojový kód verzie 0.3.3](https://github.com/MartinNevlaha/Quincy-Studio/tree/quincy-mobile-0.3.3/mobile/quincy_mobile).
+Pribalený [Quincy Mobile 1.0.0](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/quincy-mobile-1.0.0) je verejný podpísaný súbor APK pre ARM64. Oznámenia obsahuje aj samotná aplikácia. K dispozícii sú [zdroje natívnych komponentov](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.0/Quincy-Mobile-Native-Sources.tar) a [zdrojový kód verzie 1.0.0](https://github.com/MartinNevlaha/Quincy-Studio/tree/quincy-mobile-1.0.0/mobile/quincy_mobile).
