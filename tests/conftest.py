@@ -11,6 +11,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_ROOTS_ENV = "QUINCY_REFERENCE_SD_ROOTS"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def disable_host_sd_discovery():
+    """Keep GUI tests on their synthetic cards as long as Qt timers are active."""
+    from quincy_studio.gui import sd_dashboard
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sd_dashboard, "mounted_quincy_cards", lambda: ())
+        yield
+
+
 @pytest.fixture(scope="session")
 def reference_roots() -> list[Path]:
     """Return configured reference SD roots, or skip when none are available.

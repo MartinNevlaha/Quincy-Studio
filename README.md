@@ -12,17 +12,17 @@ V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inš
 
 ## Inštalácia
 
-Pri prvej inštalácii použite **Quincy Studio 0.9.5 Full**. Oba balíky obsahujú dotrénovaný QuincyVision na fotografie, model kreslenia a slovenský hlas Lili.
+Pri prvej inštalácii použite **Quincy Studio 0.9.6 Full**. Oba balíky obsahujú dotrénovaný QuincyVision na fotografie, model kreslenia a slovenský hlas Lili.
 
-- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.5/Quincy-Studio-0.9.5-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
-- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.5/Quincy-Studio-0.9.5-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
+- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.6/Quincy-Studio-0.9.6-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
+- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.6/Quincy-Studio-0.9.6-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
 
 Po úvodnom nastavení funguje rozpoznávanie, kreslenie a hlas aj bez internetu.
-[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.5) · [Spustenie zo zdrojov](QUINCYVISION.md)
+[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.6) · [Spustenie zo zdrojov](QUINCYVISION.md)
 
 ## Aktualizácie Studia
 
-V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 0.9.5](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.5)
+V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 0.9.6](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.6)
 
 ## Prvá lekcia pre robota
 
@@ -45,6 +45,8 @@ Miestna zostava `0.9.0` obsahuje slovenskú aktualizáciu pre **kompatibilnú an
 Aktualizácia zachováva rozloženie pôvodných QR kartičiek aj súbor `Version.txt`. Pri písmenách s diakritikou sa v úlohách používa pôvodná QR kartička základného písmena. Pri **Č** dieťa napríklad priloží kartičku **C** a slovenská kresba písmena obsahuje mäkčeň. Skúška prehrávania a QR kartičiek na fyzickom robote zostáva otvorená.
 
 ## Správa SD karty a zálohy
+
+Ak je v Linuxe pripojená jediná fyzická karta Quincy, Studio ju vyberie automaticky. Pripojený obraz karty sa v zozname zobrazí samostatne a môžete ho vybrať ručne. Výsledok kontroly obsahuje cestu ku karte aj k overenej zálohe.
 
 | Situácia | Čo urobiť |
 | --- | --- |

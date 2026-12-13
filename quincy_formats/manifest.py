@@ -15,6 +15,9 @@ from .errors import QuincyError
 from .models import Manifest, ManifestEntry, ValidationIssue, ValidationReport
 
 MANIFEST_FILENAME = "manifest.json"
+SD_HOST_METADATA_DIRS = frozenset({
+    "system volume information", "$recycle.bin", ".spotlight-v100", ".fseventsd", ".trashes",
+})
 _SCHEMA_VERSION = 1
 _KINDS = {".ias": "ias", ".pmd": "pmd", ".snd": "snd", ".txt": "txt", ".json": "json"}
 _HEX = frozenset("0123456789abcdefABCDEF")

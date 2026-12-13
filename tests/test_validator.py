@@ -95,6 +95,25 @@ def test_validate_ias_missing_asset_reports_error(tree: Path):
     assert not report.ok
 
 
+def test_validate_sd_image_reports_a_misplaced_card_once(tree: Path):
+    _set_program(tree, "{[P:/mini000/intro.snd][D:/mini000/S1.pmd]}\n"
+                      "{[P:/mini000/missing.snd]}\n")
+    parent = tree / "outer00"
+    parent.mkdir()
+    (tree / "mini000").rename(parent / "mini000")
+
+    report = validate_sd_image(tree)
+
+    misplaced, missing = report.issues
+    assert misplaced.code == "IAS_CARD_MISPLACED"
+    assert misplaced.path == "outer00/mini000/01.ias"
+    assert "outer00/mini000" in misplaced.message
+    assert missing.code == "IAS_MISSING_ASSET"
+    assert missing.line_no == 2
+    assert "missing.snd" in missing.message
+    assert not report.ok
+
+
 def test_validate_ias_diacritic_answer_reports_sk_answer_unmappable(tree: Path):
     _set_program(
         tree,
@@ -249,8 +268,17 @@ def test_validate_sd_image_missing_version_txt_reports_warning(tree: Path):
     assert report.ok
 
 
-def test_validate_sd_image_non_utf8_version_txt_reports_encoding_warning(tree: Path):
-    (tree / "Version.txt").write_bytes(b"117\n\xc9\xcf\xc3\xe6\n")
+def test_validate_sd_image_accepts_gb18030_version_and_ignores_os_metadata(tree: Path):
+    (tree / "Version.txt").write_bytes(b"117\r\n//\xc9\xcf\xc3\xe6\r\n")
+    metadata = tree / "System Volume Information"
+    metadata.mkdir()
+    (metadata / "unexpected.ias").write_bytes(b"malformed")
+
+    assert validate_sd_image(tree).issues == ()
+
+
+def test_validate_sd_image_unknown_version_encoding_reports_warning(tree: Path):
+    (tree / "Version.txt").write_bytes(b"117\n\xff\n")
 
     report = validate_sd_image(tree)
     issues = _with_code(report, "VERSION_TXT_ENCODING")

@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import (  # noqa: E402
-    QApplication, QFileDialog, QGroupBox, QLabel, QLineEdit, QMessageBox,
+    QApplication, QComboBox, QFileDialog, QGroupBox, QLabel, QLineEdit, QMessageBox,
     QPlainTextEdit, QPushButton, QTreeWidget,
 )
 
@@ -257,9 +257,9 @@ def test_sd_mutation_refreshes_existing_full_target_manifest(app, sd_paths, monk
 
 
 def test_inserted_quincy_card_is_backed_up_before_lesson_confirmation(app, tmp_path, monkeypatch):
-    from types import SimpleNamespace
     from PySide6.QtCore import QStandardPaths
     from quincy_studio.gui import sd_dashboard
+    from quincy_studio.gui.sd_volumes import MountedQuincyCard
     from quincy_studio.packaging.quincy_pkg import pack
 
     card = tmp_path / "card"
@@ -285,7 +285,7 @@ def test_inserted_quincy_card_is_backed_up_before_lesson_confirmation(app, tmp_p
     assert lesson_button is not None, "SD tab needs the guided lesson picker"
     assert not lesson_button.isEnabled()
 
-    mounted.append(SimpleNamespace(root=card, device=b"sd-test", read_only=False))
+    mounted.append(MountedQuincyCard(card, b"sd-test", False, (0, 0)))
     _wait_for(lesson_button.isEnabled)
     backup = Path(dashboard.findChild(QLineEdit, "sdBackup").text())
     assert verify_manifest(backup, read_manifest(backup / "manifest.json")).ok
@@ -307,6 +307,68 @@ def test_inserted_quincy_card_is_backed_up_before_lesson_confirmation(app, tmp_p
     mounted.clear()
     _wait_for(lambda: not dashboard.findChild(QLineEdit, "sdTarget").text())
     assert not lesson_button.isEnabled()
+
+
+def test_disk_image_requires_selection_and_does_not_hide_inserted_card(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import sd_dashboard
+    from quincy_studio.gui.sd_volumes import MountedQuincyCard
+
+    image = tmp_path / "testovaci-obraz"
+    physical = tmp_path / "karta-robota"
+    for root in (image, physical):
+        root.mkdir()
+        (root / "Version.txt").write_bytes(b"117\n")
+    connected = [MountedQuincyCard(image, b"/dev/loop75", False, (0, 1))]
+    monkeypatch.setattr(sd_dashboard, "mounted_quincy_cards", lambda: tuple(connected))
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "app"))
+    dashboard = _dashboard()
+    chooser = dashboard.findChild(QComboBox, "sdDetectedCards")
+    target = dashboard.findChild(QLineEdit, "sdTarget")
+    lesson = _button(dashboard, "sdChooseLesson")
+
+    _wait_for(lambda: chooser.count() == 2)
+    assert "Obraz karty" in chooser.itemText(1)
+    assert not target.text()
+    assert not lesson.isEnabled()
+
+    connected.append(MountedQuincyCard(physical, b"/dev/sdb1", False, (0, 2)))
+    _wait_for(lesson.isEnabled)
+    assert target.text() == str(physical)
+    assert f"Kontrolovaná karta: {physical}" in _details(dashboard)
+
+    chooser.activated.emit(1)
+    _wait_for(lesson.isEnabled)
+    assert target.text() == str(image)
+    assert f"Kontrolovaný obraz karty: {image}" in _details(dashboard)
+    dashboard.close()
+
+
+def test_inserted_card_with_content_errors_shows_backup_and_error_status(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import sd_dashboard
+    from quincy_studio.gui.sd_volumes import MountedQuincyCard
+
+    card = tmp_path / "card"
+    program = card / "outer00" / "mini000"
+    program.mkdir(parents=True)
+    (program / "01.ias").write_text("{[P:/mini000/intro.snd]}\n", encoding="ascii")
+    (program / "intro.snd").write_bytes(b"\x00\x01")
+    (card / "Version.txt").write_bytes(b"117\n")
+    before = build_manifest(card)
+    connected = MountedQuincyCard(card, b"card-test", False, (0, 0))
+    monkeypatch.setattr(sd_dashboard, "mounted_quincy_cards", lambda: (connected,))
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "app"))
+    dashboard = _dashboard()
+    _wait_for(_button(dashboard, "sdChooseLesson").isEnabled)
+
+    status = dashboard.findChild(QLabel, "sdOperationStatus").text()
+    assert "Záloha je uložená" in status and "chyby" in status
+    assert "IAS_CARD_MISPLACED" in _details(dashboard)
+    backup = Path(dashboard.findChild(QLineEdit, "sdBackup").text())
+    assert verify_manifest(backup, read_manifest(backup / "manifest.json")).ok
+    assert before == build_manifest(card)
+    dashboard.close()
 
 
 def test_guided_write_refuses_card_removed_during_confirmation(app, tmp_path, monkeypatch):

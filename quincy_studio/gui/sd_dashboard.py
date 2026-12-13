@@ -32,7 +32,7 @@ from quincy_formats import (
     write_content_set,
     write_manifest,
 )
-from quincy_formats.manifest import MANIFEST_FILENAME
+from quincy_formats.manifest import MANIFEST_FILENAME, SD_HOST_METADATA_DIRS as _HOST_METADATA
 from quincy_studio.packaging.sd_lesson import stage_sd_lesson
 from quincy_studio.packaging.sd_slovak import SLOVAK_SD_PACKAGE, stage_slovak_update
 
@@ -42,7 +42,6 @@ from .sd_volumes import MountedQuincyCard, mounted_quincy_cards
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="quincy-sd")
 _OPERATION_ERRORS = (OSError, QuincyError, ValueError, RuntimeError)
 _SEVERITY = {"error": "Chyba", "warning": "Upozornenie"}
-_HOST_METADATA = frozenset({"system volume information", "$recycle.bin", ".spotlight-v100", ".fseventsd", ".trashes"})
 
 
 @dataclass(frozen=True)
@@ -611,15 +610,20 @@ def build_sd_dashboard(*, on_validate=None, on_simulate=None, slovak_package: Pa
             self._card_choice.clear()
             self._card_choice.addItem("Vyberte SD kartu")
             for card in cards:
-                self._card_choice.addItem(str(card.root))
-            self._card_choice.setVisible(len(cards) > 1)
+                label = f"Obraz karty · {card.root}" if card.is_disk_image else str(card.root)
+                self._card_choice.addItem(label)
+            self._card_choice.setVisible(bool(cards))
             if self._card in cards:
                 self._card_choice.setCurrentIndex(cards.index(self._card) + 1)
-            elif not self._target.text() and len(cards) == 1:
-                self._begin_prepare(cards[0])
             elif not self._target.text() and cards:
-                self._show("Našlo sa viac kariet Quincy. Vyberte tú, ktorú chcete použiť.")
-                self.cardDetected.emit()
+                physical_cards = [card for card in cards if not card.is_disk_image]
+                if len(physical_cards) == 1:
+                    self._begin_prepare(physical_cards[0])
+                else:
+                    message = ("Našlo sa viac kariet Quincy. Vyberte tú, ktorú chcete použiť."
+                               if physical_cards else "Vyberte obraz zo zoznamu alebo vložte SD kartu robota.")
+                    self._show(message)
+                    self.cardDetected.emit()
 
         def _forget_card(self):
             self._card = None
@@ -634,7 +638,10 @@ def build_sd_dashboard(*, on_validate=None, on_simulate=None, slovak_package: Pa
             self._refresh()
 
         def _select_detected_card(self, index):
-            if index > 0 and self._cards[index - 1] != self._card:
+            if index == 0:
+                self._forget_card()
+                self._show("Vyberte SD kartu alebo obraz karty.")
+            elif self._cards[index - 1] != self._card:
                 self._forget_card()
                 self._begin_prepare(self._cards[index - 1])
 
@@ -653,6 +660,8 @@ def build_sd_dashboard(*, on_validate=None, on_simulate=None, slovak_package: Pa
             self._card = card
             self._ready = False
             self._target.setText(str(card.root))
+            if card in self._cards:
+                self._card_choice.setCurrentIndex(self._cards.index(card) + 1)
             self._retry.setVisible(True)
             self.cardDetected.emit()
             try:
@@ -665,10 +674,15 @@ def build_sd_dashboard(*, on_validate=None, on_simulate=None, slovak_package: Pa
             def prepared(report):
                 self._ready = not card.read_only
                 self._retry.setVisible(False)
-                state = ("SD karta je chránená proti zápisu." if card.read_only
-                         else "SD karta je pripravená. Vyberte lekciu.")
-                details = [f"Overená záloha: {backup}", _validation_summary(report)]
-                details.extend(_issue_text(issue) for issue in report.issues)
+                if card.read_only:
+                    state = "Záloha je uložená. SD karta je chránená proti zápisu."
+                elif not report.ok:
+                    state = "Záloha je uložená. Kontrola našla chyby v pôvodnom obsahu karty."
+                else:
+                    state = "SD karta je pripravená. Vyberte lekciu."
+                label = "Kontrolovaný obraz karty" if card.is_disk_image else "Kontrolovaná karta"
+                details = [f"{label}: {card.root}", f"Overená záloha: {backup}", _validation_summary(report)]
+                details.extend(_issue_text(issue) for issue in sorted(report.issues, key=lambda item: item.severity))
                 self._show(state, "\n".join(details))
 
             self._start("Kontrola a zálohovanie SD karty", lambda: _prepare_card(card, backup), prepared)

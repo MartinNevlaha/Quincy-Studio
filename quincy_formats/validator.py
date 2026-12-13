@@ -5,11 +5,12 @@ from __future__ import annotations
 import hashlib
 from collections import defaultdict
 from io import StringIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterable
 
 from .errors import IasPathError, IasSyntaxError, PmdStructureError
 from .ias import iter_ias_lines
+from .manifest import SD_HOST_METADATA_DIRS, _walk_files
 from .models import (
     ContentSet, IasInstruction, IasProgram, Manifest, PmdDrawing, SdImage,
     SndClip, ValidationIssue, ValidationReport,
@@ -40,8 +41,9 @@ def validate_sd_image(
     issues: list[ValidationIssue] = []
     _validate_folders(root, issues)
     _validate_version(root, issues)
-    _validate_case_collisions(root, issues)
-    for path in sorted(path for path in root.rglob("*") if path.is_file()):
+    files = sorted(_walk_files(root, SD_HOST_METADATA_DIRS))
+    _validate_case_collisions(root, files, issues)
+    for path in files:
         relative = path.relative_to(root).as_posix()
         suffix = path.suffix.lower()
         if suffix == ".ias":
@@ -51,7 +53,7 @@ def validate_sd_image(
         elif suffix == ".snd":
             _validate_snd_file(path, relative, issues)
     if manifest is not None:
-        _validate_manifest(root, manifest, issues)
+        _validate_manifest(root, manifest, files, issues)
     if reference is not None:
         _validate_reference(root, reference, issues)
     return ValidationReport(tuple(issues))
@@ -116,7 +118,8 @@ def validate_snd(clip: SndClip, *, path: str) -> list[ValidationIssue]:
 
 def _validate_folders(root: Path, issues: list[ValidationIssue]) -> None:
     for folder in sorted(path for path in root.iterdir() if path.is_dir()):
-        if folder.name in FOLDER_EXCEPTIONS or len(folder.name) == 7:
+        if (folder.name in FOLDER_EXCEPTIONS or folder.name.casefold() in SD_HOST_METADATA_DIRS
+                or len(folder.name) == 7):
             continue
         issues.append(_issue(
             WARNING, "QR_FOLDER_LENGTH", folder.name,
@@ -133,21 +136,24 @@ def _validate_version(root: Path, issues: list[ValidationIssue]) -> None:
             "root Version.txt missing; version semantics HARDWARE_VALIDATION_PENDING",
         ))
     for path in versions:
-        try:
-            path.read_bytes().decode("utf-8")
-        except UnicodeDecodeError as exc:
+        data = path.read_bytes()
+        for encoding in ("utf-8", "gb18030"):
+            try:
+                data.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+            break
+        else:
             issues.append(_issue(
                 WARNING, "VERSION_TXT_ENCODING", path.name,
-                f"non-UTF-8 byte at {exc.start}; Chinese cards use GB18030 — "
-                "confirm encoding before editing (HARDWARE_VALIDATION_PENDING)",
+                "Version.txt is neither UTF-8 nor GB18030; confirm its encoding before editing",
             ))
 
 
-def _validate_case_collisions(root: Path, issues: list[ValidationIssue]) -> None:
+def _validate_case_collisions(root: Path, files: Iterable[Path], issues: list[ValidationIssue]) -> None:
     groups: dict[tuple[str, str], list[Path]] = defaultdict(list)
-    for path in root.rglob("*"):
-        if path.is_file():
-            groups[(str(path.parent), path.name.lower())].append(path)
+    for path in files:
+        groups[(str(path.parent), path.name.lower())].append(path)
     for (_, _), paths in sorted(groups.items()):
         if len(paths) < 2:
             continue
@@ -176,7 +182,7 @@ def _validate_ias_file(
                 line_no += 1
                 try:
                     for parsed in iter_ias_lines(StringIO(text), source_name=relative):
-                        _check_instructions(parsed.instructions, root, relative, issues, reported)
+                        _check_instructions(parsed.instructions, root, relative, issues, reported, line_no=line_no)
                 except (IasSyntaxError, IasPathError) as exc:
                     issues.append(_classify_ias_error(exc, relative, line_no))
     except UnicodeDecodeError as exc:
@@ -191,7 +197,7 @@ def _validate_ias_file(
 
 
 def _classify_ias_error(exc: IasSyntaxError, relative: str, line_no: int) -> ValidationIssue:
-    detail = exc.detail
+    detail = exc.detail.removeprefix(f"line {exc.line_no}: ")
     token = exc.token or ""
     if isinstance(exc, IasPathError):
         code = "IAS_BAD_PATH"
@@ -205,14 +211,16 @@ def _classify_ias_error(exc: IasSyntaxError, relative: str, line_no: int) -> Val
         code = "IAS_QUIZ_INCOMPLETE"
     else:
         code = "IAS_SYNTAX"
-    return _issue(ERROR, code, relative, f"{detail}: {token!r}" if token else detail, line_no)
+    return _issue(ERROR, code, relative, detail, line_no)
 
 
 def _check_instructions(
     instructions: Iterable[IasInstruction], root: Path, relative: str,
-    issues: list[ValidationIssue], reported: set[tuple[str, str]],
+    issues: list[ValidationIssue], reported: set[tuple[str, str]], *, line_no: int | None = None,
 ) -> None:
+    folder = PurePosixPath(relative.lstrip("/")).parent
     for instruction in instructions:
+        source_line = instruction.line_no if line_no is None else line_no
         if instruction.op == "C" and any(ord(char) > 127 for char in instruction.arg):
             key = ("SK_ANSWER_UNMAPPABLE", instruction.arg)
             if key not in reported:
@@ -221,12 +229,13 @@ def _check_instructions(
                     ERROR, "SK_ANSWER_UNMAPPABLE", relative,
                     f"quiz answer {instruction.arg!r} has no observed ASCII token; "
                     "romanize it and check the !B mapping on hardware",
-                    instruction.line_no,
+                    source_line,
                 ))
             continue
         if instruction.path is None:
             continue
-        target = root / instruction.path.lstrip("/")
+        asset = PurePosixPath(instruction.path.lstrip("/"))
+        target = root / asset
         if target.is_file():
             continue
         key = ("ASSET", instruction.path)
@@ -238,12 +247,22 @@ def _check_instructions(
             issues.append(_issue(
                 WARNING, "IAS_CASE_MISMATCH", relative,
                 f"{instruction.path} exists as {case_match}; case must match exactly",
-                instruction.line_no,
+                source_line,
             ))
+        elif (len(folder.parts) > 1 and ".." not in folder.parts and asset.parts[:1] == (folder.name,)
+                and (root / folder / PurePosixPath(*asset.parts[1:])).is_file()):
+            group = ("IAS_CARD_MISPLACED", folder.as_posix())
+            if group not in reported:
+                reported.add(group)
+                issues.append(_issue(
+                    ERROR, "IAS_CARD_MISPLACED", relative,
+                    f"Súbory kartičky sú v {folder.as_posix()}. Program ich očakáva v priečinku "
+                    f"{folder.name} priamo na SD karte.", source_line,
+                ))
         else:
             issues.append(_issue(
                 ERROR, "IAS_MISSING_ASSET", relative,
-                f"referenced asset not found: {instruction.path}", instruction.line_no,
+                f"referenced asset not found: {instruction.path}", source_line,
             ))
 
 
@@ -274,7 +293,9 @@ def _validate_snd_file(path: Path, relative: str, issues: list[ValidationIssue])
         issues.append(_issue(ERROR, "SND_ODD_LENGTH", relative, f"odd byte count {size}"))
 
 
-def _validate_manifest(root: Path, manifest: Manifest, issues: list[ValidationIssue]) -> None:
+def _validate_manifest(
+    root: Path, manifest: Manifest, files: Iterable[Path], issues: list[ValidationIssue]
+) -> None:
     listed: set[str] = set()
     for relative, entry in sorted(manifest.entries.items()):
         path = root / relative
@@ -286,8 +307,8 @@ def _validate_manifest(root: Path, manifest: Manifest, issues: list[ValidationIs
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
         if digest != entry.sha256:
             issues.append(_issue(ERROR, "MANIFEST_HASH_MISMATCH", relative, "SHA-256 differs from manifest"))
-    for path in root.rglob("*"):
-        if path.is_file() and path.relative_to(root).as_posix() not in listed:
+    for path in files:
+        if path.relative_to(root).as_posix() not in listed:
             issues.append(_issue(
                 WARNING, "MANIFEST_EXTRA", path.relative_to(root).as_posix(),
                 "file is not listed in the manifest",

@@ -5,9 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from os import scandir
 from pathlib import Path
+import re
 
 
 _FAT_TYPES = {b"fat", b"fat12", b"fat16", b"fat32", b"vfat", b"msdos", b"exfat"}
+_LOOP_DEVICE = re.compile(rb"/dev/loop[0-9]+(?:p[0-9]+)?")
 
 
 @dataclass(frozen=True)
@@ -16,6 +18,10 @@ class MountedQuincyCard:
     device: bytes
     read_only: bool
     filesystem_identity: tuple[int, int]
+
+    @property
+    def is_disk_image(self) -> bool:
+        return _LOOP_DEVICE.fullmatch(self.device) is not None
 
 
 def has_quincy_layout(root: Path) -> bool:
