@@ -7,7 +7,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6", reason="PySide6 is an optional [gui] extra")
 
-from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton
+from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QTabWidget
 from PySide6.QtTest import QTest
 
 from quincy_studio.authoring.quincydraw import GalleryModel
@@ -36,7 +36,6 @@ def test_studio_exposes_only_flux_with_legacy_drawing_settings(application, tmp_
 
 
 def test_window_without_flux_or_gallery_disables_card_export(application, tmp_path, monkeypatch):
-    monkeypatch.setattr(card_authoring, "create_card", lambda *a, **k: pytest.fail("unexpected export"))
     window = build_main_window(drawing_flux_path=tmp_path)
     try:
         _fill_export_form(window, tmp_path)
@@ -54,23 +53,37 @@ def test_window_exports_from_prepared_flux_gallery(application, tmp_path, monkey
     (root / "gallery" / "cat.json").write_text("[[[1, 13], [2, 13]], [[3, 14], [3, 15]]]")
     exported = []
 
-    def create_card(word, **kwargs):
+    def export_card(word, **kwargs):
         assert word == "mačka"
         assert kwargs["base_card"] == tmp_path / "base"
-        assert kwargs["dest"] == tmp_path / "out"
-        assert kwargs["backup_path"] == tmp_path / "backup"
+        assert kwargs["parent"] == tmp_path / "out"
+        assert "backup_path" not in kwargs
         exported.append(kwargs["model"])
-        return SimpleNamespace(folder="cat0000", dest=kwargs["dest"])
+        dest = kwargs["parent"] / "Quincy-card-test"
+        card = dest / "cat0000"
+        card.mkdir(parents=True)
+        (card / "01.ias").write_text("{[P:/cat0000/S00.snd]}")
+        (card / "S00.snd").write_bytes(b"\x18\x00")
+        return SimpleNamespace(folder="cat0000", dest=dest)
 
-    monkeypatch.setattr(card_authoring, "create_card", create_card)
+    monkeypatch.setattr(card_authoring, "export_card", export_card)
     window = build_main_window(drawing_flux_path=root)
     try:
         _fill_export_form(window, tmp_path)
+        window.findChild(QPushButton, "studioGoCards").click()
+        assert window.findChild(QLineEdit, "cardBackup") is None
         assert "pripravené kresby" in window.findChild(QLabel, "cardDrawingModel").text()
         window.findChild(QPushButton, "createCard").click()
         assert isinstance(exported[0], GalleryModel)
         assert exported[0].root == root
+        tabs = window.findChild(QTabWidget)
+        assert tabs.currentWidget().objectName() == "cardSimulator"
+        assert window.findChild(QComboBox, "cardSimulationCards").currentData() == "cat0000"
+        assert window.findChild(QPushButton, "cardSimulationStart").isEnabled()
+        window.findChild(QPushButton, "cardPreviewBack").click()
+        assert tabs.currentWidget().objectName() == "cardAuthoring"
         assert "cat0000" in window.findChild(QLabel, "cardExportStatus").text()
+        assert "Quincy-card-test" in window.findChild(QLabel, "cardExportStatus").text()
     finally:
         window.close()
 
@@ -87,14 +100,14 @@ def test_window_uses_live_flux_by_default_without_blocking(application, tmp_path
     started, release = Event(), Event()
     call = {}
 
-    def create_card(word, **kwargs):
+    def export_card(word, **kwargs):
         call.update(word=word, **kwargs)
         started.set()
         assert release.wait(5)
-        return SimpleNamespace(folder="qd00029", dest=kwargs["dest"])
+        return SimpleNamespace(folder="qd00029", dest=kwargs["parent"] / "Quincy-card-test")
 
     monkeypatch.setattr(card_authoring, "FluxDrawingModel", LiveFlux)
-    monkeypatch.setattr(card_authoring, "create_card", create_card)
+    monkeypatch.setattr(card_authoring, "export_card", export_card)
     window = build_main_window(drawing_flux_path=tmp_path)
     try:
         _fill_export_form(window, tmp_path)
@@ -123,7 +136,7 @@ def test_window_uses_live_flux_by_default_without_blocking(application, tmp_path
 
 def _fill_export_form(window, tmp_path):
     window.findChild(QLineEdit, "cardWord").setText("mačka")
-    for field, name in (("cardBase", "base"), ("cardDestination", "out"), ("cardBackup", "backup")):
+    for field, name in (("cardBase", "base"), ("cardDestination", "out")):
         path = tmp_path / name
         path.mkdir()
         window.findChild(QLineEdit, field).setText(str(path))

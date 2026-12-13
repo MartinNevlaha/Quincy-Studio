@@ -12,27 +12,27 @@ V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inš
 
 ## Inštalácia
 
-Pri prvej inštalácii použite **Quincy Studio 0.9.4 Full**. Oba balíky obsahujú dotrénovaný QuincyVision na fotografie, model kreslenia a slovenský hlas Lili.
+Pri prvej inštalácii použite **Quincy Studio 0.9.5 Full**. Oba balíky obsahujú dotrénovaný QuincyVision na fotografie, model kreslenia a slovenský hlas Lili.
 
-- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.4/Quincy-Studio-0.9.4-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
-- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.4/Quincy-Studio-0.9.4-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
+- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.5/Quincy-Studio-0.9.5-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
+- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.5/Quincy-Studio-0.9.5-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
 
 Po úvodnom nastavení funguje rozpoznávanie, kreslenie a hlas aj bez internetu.
-[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.4) · [Spustenie zo zdrojov](QUINCYVISION.md)
+[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.5) · [Spustenie zo zdrojov](QUINCYVISION.md)
 
 ## Aktualizácie Studia
 
-V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 0.9.4](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.4)
+V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 0.9.5](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.5)
 
 ## Prvá lekcia pre robota
 
 1. Na úvodnej obrazovke Studia kliknite na **Vytvoriť lekciu**. Zadajte tému, napríklad **Ovocie**, a nastavte vek a trvanie.
 2. Kliknite na **Vytvoriť a uložiť lekciu…** a vyberte miesto v počítači. Pri bežnom exporte môžete pole **Pôvodná SD karta** nechať prázdne.
-3. V priečinku lekcie nájdete `lekcia.quincy`, `pracovny-list.pdf` s QR kartičkami a `omalovanky.pdf`. Na prenos do robota vyberiete súbor `.quincy`. PDF si môžete vytlačiť.
+3. Studio hneď otvorí náhľad kresieb a zvukov. V náhľade otvoríte aj **Pracovný list** s QR kartičkami a **Omaľovánky**. Na prenos do robota použite súbor `lekcia.quincy` z priečinka lekcie.
 4. Vložte SD kartu robota. Po jej pripojení v operačnom systéme ju Studio rozpozná podľa obsahu Quincy, skontroluje a uloží overenú zálohu do počítača. Cestu k zálohe zobrazí v časti **SD karta**.
 5. Kliknite na **Vybrať lekciu…**, otvorte exportovaný súbor `.quincy` a potvrďte zápis. Po hlásení o dokončení vysuňte kartu cez operačný systém. V robote potom môžete použiť príslušnú QR kartičku.
 
-V Studiu môžete vytvoriť aj samostatnú kartičku, upraviť kresbu, otvoriť editovateľný projekt `.quincy` alebo si pozrieť priebeh kartičky v simulátore. Na skúšanie zápisu použite náhradnú kartu s kópiou pôvodného obsahu.
+Samostatné kartičky Studio exportuje do nového podpriečinka a otvorí ich v rovnakom náhľade. Každý zvuk si môžete prehrať zvlášť. Tlačidlom **Spustiť simuláciu** spustíte celý scenár s otázkami a odpoveďami. Na skúšanie zápisu použite náhradnú kartu s kópiou pôvodného obsahu.
 
 ## Inštalácia slovenčiny do robota
 

@@ -23,7 +23,7 @@ def _block_label(block):
     return "Koniec"
 
 
-def build_scenario_editor():
+def build_scenario_editor(*, on_export=None):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import (
         QAbstractItemView, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog,
@@ -86,7 +86,14 @@ def build_scenario_editor():
     status.setWordWrap(True)
     layout.addWidget(status)
     role = Qt.ItemDataRole.UserRole
-    job = bind_authoring_job(widget, package_button, status, success=lambda result: f"Karta bola uložená do {result}.")
+
+    def success(completed):
+        path, title = completed
+        if on_export is not None:
+            on_export(widget, path, title=title)
+        return f"Karta bola uložená do {path}."
+
+    job = bind_authoring_job(widget, package_button, status, success=success)
 
     def new_value(block_type, old=None):
         if block_type is Narrate:
@@ -186,8 +193,19 @@ def build_scenario_editor():
                     status.setText(f"IAS bol uložený do {filename}.")
                 return
             filename, _ = QFileDialog.getSaveFileName(widget, "Uložiť kartu", f"{project.card_folder}.quincy", "Quincy (*.quincy)")
-            if filename:
-                job(lambda: export_scenario(project, Path(filename), synth=PiperSynthesizer()), "Pripravujem hlasové klipy a kartu.")
+            if not filename:
+                return
+            destination = Path(filename).absolute()
+            if not destination.suffix:
+                destination = destination.with_suffix(".quincy")
+            if destination.suffix.lower() != ".quincy":
+                raise ValueError("Názov súboru musí mať príponu .quincy.")
+
+            def create():
+                path = export_scenario(project, destination, synth=PiperSynthesizer())
+                return path, project.title_sk
+
+            job(create, "Pripravujem hlasové klipy a kartu.")
         except (ValueError, OSError, QuincyError) as exc:
             preview.clear()
             status.setText(f"Skontrolujte zadanie. {exc}")

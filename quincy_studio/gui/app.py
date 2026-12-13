@@ -75,18 +75,27 @@ def build_main_window(
     window.setWindowTitle("Quincy Studio SK")
     window.resize(1080, 720)
     tabs = QTabWidget()
+    card_simulator = build_card_simulator()
+
+    def show_export(origin, path, folder=None, *, title="", documents=()):
+        if card_simulator.show_export(path, folder, title=title, documents=documents):
+            card_simulator.set_export_return(lambda: tabs.setCurrentWidget(origin))
+            tabs.setCurrentWidget(card_simulator)
+        else:
+            window.statusBar().showMessage("Export bol uložený. Náhľad sa nepodarilo otvoriť.", 8000)
+
     local_drawing_model = drawing_model_path or _DEFAULT_DRAWING_MODEL
     card_authoring = build_card_authoring(
         flux_path=drawing_flux_path or _DEFAULT_FLUX,
         gallery_path=drawing_gallery_path or drawing_flux_path or _DEFAULT_FLUX,
         drawing_model_path=local_drawing_model,
+        on_export=show_export,
     )
     lesson_authoring = build_lesson_authoring(
-        drawing_flux_path or _DEFAULT_FLUX, drawing_model_path=local_drawing_model,
+        drawing_flux_path or _DEFAULT_FLUX, drawing_model_path=local_drawing_model, on_export=show_export,
     )
-    scenario_editor = build_scenario_editor()
+    scenario_editor = build_scenario_editor(on_export=show_export)
     simulator = build_simulator()
-    card_simulator = build_card_simulator()
     report = build_validation_report()
 
     def show_simulation(drawing):

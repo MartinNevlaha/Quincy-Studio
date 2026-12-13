@@ -163,6 +163,56 @@ def test_build_card_simulator_virtual_controls_and_asynchronous_media(tmp_path, 
         widget.close()
 
 
+def test_export_preview_shows_drawings_audio_and_printables_without_running_scenario(tmp_path, monkeypatch):
+    pytest.importorskip("PySide6", reason="PySide6 is an optional GUI extra")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QComboBox, QGraphicsView, QLabel, QListWidget, QPushButton
+
+    from quincy_studio.gui import card_simulator
+
+    played = []
+    stopped = []
+    opened = []
+    monkeypatch.setattr(card_simulator, "_play_pcm", lambda parent, clip, finished, failed: (
+        played.append(clip.pcm) or (lambda: stopped.append(clip.pcm))
+    ))
+    monkeypatch.setattr(card_simulator, "show_pdf_preview", lambda parent, source, title: opened.append((source, title)))
+    app = QApplication.instance() or QApplication([])
+    root = tmp_path / "SD"
+    _write_card(root)
+    printables = root / "tlac"
+    printables.mkdir()
+    worksheet = printables / "pracovny-list.pdf"
+    worksheet.write_bytes(b"PDF bytes passed to the viewer")
+    archive = pack(root, tmp_path / "lekcia.quincy", title="Jablko")
+    widget = card_simulator.build_card_simulator()
+    try:
+        assert widget.show_export(archive, "apple00", title="Jablko", documents=(("Pracovný list", worksheet),))
+        assert "Jablko" in widget.findChild(QLabel, "cardPreviewTitle").text()
+        assert widget.findChild(QGraphicsView, "cardSimulationPaper").scene().items()
+        drawing = widget.findChild(QComboBox, "cardPreviewDrawings")
+        assert drawing.count() == 1
+        assert played == []
+
+        sounds = widget.findChild(QListWidget, "cardPreviewSounds")
+        assert sounds.count() == 4
+        wrong_index = next(i for i in range(sounds.count()) if "Nesprávna odpoveď" in sounds.item(i).text())
+        sounds.setCurrentRow(wrong_index)
+        widget.findChild(QPushButton, "cardPreviewPlay").click()
+        assert played == [b"\x07\x08"]
+        widget.findChild(QPushButton, "cardPreviewStop").click()
+        assert stopped == played
+
+        widget.findChild(QPushButton, "cardPreviewDocument").click()
+        assert opened == [(worksheet, "Pracovný list")]
+        assert widget.load_source(archive)
+        app.processEvents()
+        next(button for button in widget.findChildren(QPushButton, "cardPreviewDocument") if button.isEnabled()).click()
+        assert opened[-1] == (worksheet.read_bytes(), "Pracovný list")
+    finally:
+        widget.close()
+
+
 def test_release_source_closes_only_the_matching_open_package(tmp_path, monkeypatch):
     pytest.importorskip("PySide6", reason="PySide6 is an optional GUI extra")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")

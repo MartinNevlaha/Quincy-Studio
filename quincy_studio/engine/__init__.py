@@ -11,6 +11,7 @@ from quincy_studio.authoring.service import (
     NoDrawableVariantError,
     UnknownObjectError,
     create_card,
+    export_card,
 )
 from quincy_studio.authoring.validation import validate_drawing
 from quincy_studio.engine.theme_pack import build_theme_pack
@@ -39,6 +40,7 @@ def recognize_drawing(
 __all__ = [
     "CONTRACT_VERSION",
     "create_card",
+    "export_card",
     "build_theme_pack",
     "ExportReport",
     "UnknownObjectError",

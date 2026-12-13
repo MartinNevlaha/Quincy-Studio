@@ -17,6 +17,7 @@ from quincy_studio.packaging.quincy_pkg import unpack
 from quincy_studio.qr.payload import format_payload, parse_payload
 
 _QUIZ_BRANCHES = frozenset("abce")
+_PREVIEW_FEEDBACK = {"a": "correct", "b": "wrong", "c": "correct", "e": "tip"}
 
 
 class CardPlaybackError(ValueError):
@@ -95,14 +96,32 @@ def replay(program: IasProgram) -> Generator[PlaybackEvent, str | None, None]:
                 yield _media_event(commands["c"], line.number)
 
 
+def preview_media(program: IasProgram) -> Iterator[PlaybackEvent]:
+    """List the actual drawing and sound assets, including alternate quiz responses."""
+    seen = set()
+    for line in program.lines:
+        for instruction in line.instructions:
+            if instruction.op not in {"P", "D", "a", "b", "c", "e"} or instruction.path is None:
+                continue
+            event = _media_event(instruction, line.number, feedback=_PREVIEW_FEEDBACK.get(instruction.op))
+            key = event.kind, instruction.path.casefold()
+            if key not in seen:
+                seen.add(key)
+                yield event
+
+
 class CardSource:
     """The card inventory and read-only files of an open replay source."""
 
-    def __init__(self, names: Iterable[str], read: Callable[[str], bytes]) -> None:
+    def __init__(self, names: Iterable[str], read: Callable[[str], bytes], *, title: str = "") -> None:
         self._read = read
+        self.title = title
         self._programs = {}
+        self._documents = []
         for name in sorted(names):
             folder, _, filename = name.partition("/")
+            if folder.casefold() == "tlac" and PurePosixPath(filename).suffix.lower() == ".pdf":
+                self._documents.append(name)
             if filename.lower() != "01.ias":
                 continue
             try:
@@ -118,6 +137,15 @@ class CardSource:
     @property
     def folders(self) -> tuple[str, ...]:
         return tuple(self._programs)
+
+    @property
+    def documents(self) -> tuple[str, ...]:
+        return tuple(self._documents)
+
+    def read_document(self, path: str) -> bytes:
+        if path not in self._documents:
+            raise CardPlaybackError(f"Dokument {path} sa v balíku nenašiel.")
+        return self._read_path(path)
 
     def _read_path(self, path: str) -> bytes:
         relative = normalize_ias_path(path).lstrip("/")
@@ -172,12 +200,15 @@ def open_card_source(path: Path | str) -> Iterator[CardSource]:
         candidates = (
             entry.relative_to(root).as_posix()
             for entry in root.glob("*/*")
-            if entry.name.lower() == "01.ias" and entry.is_file()
+            if (entry.name.lower() == "01.ias" or entry.parent.name.casefold() == "tlac") and entry.is_file()
         )
         yield CardSource(candidates, lambda relative: _read_sd_asset(root, relative))
     elif root.suffix.lower() == ".quincy":
-        with unpack(root).verified_archive() as archive:
+        package = unpack(root)
+        title = package.manifest.get("title", "")
+        with package.verified_archive() as archive:
             members = {name.casefold(): name for name in archive.namelist()}
-            yield CardSource(members.values(), lambda relative: archive.read(members[relative.casefold()]))
+            yield CardSource(members.values(), lambda relative: archive.read(members[relative.casefold()]),
+                             title=title if isinstance(title, str) else "")
     else:
         raise CardPlaybackError("Vyberte priečinok SD karty alebo balík .quincy.")

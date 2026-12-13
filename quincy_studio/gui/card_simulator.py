@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from contextlib import ExitStack
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 from string import ascii_lowercase, digits
 import wave
 from zipfile import BadZipFile
@@ -11,7 +12,8 @@ from zipfile import BadZipFile
 from quincy_formats.errors import QuincyError
 from quincy_formats.kinematics import angles_to_coord
 from quincy_formats.models import PmdDrawing, SndClip
-from quincy_studio.card_playback import open_card_source, replay
+from quincy_studio.card_playback import open_card_source, preview_media, replay
+from quincy_studio.gui.pdf_preview import show_pdf_preview
 from quincy_studio.qr.payload import format_payload
 
 _FEEDBACK = {
@@ -20,6 +22,28 @@ _FEEDBACK = {
     "tip": "Pomôcka",
 }
 _SOURCE_PROMPT = "Vyberte priečinok SD karty alebo balík .quincy."
+_DOCUMENT_TITLES = {"pracovny-list.pdf": "Pracovný list", "omalovanky.pdf": "Omaľovánky"}
+
+
+def _sound_label(event):
+    name = PurePosixPath(event.path).name
+    stem = PurePosixPath(name).stem.lower()
+    if event.feedback:
+        title = _FEEDBACK[event.feedback]
+    elif stem == "s00":
+        title = "Úvod karty"
+    elif re.fullmatch(r"l\d+i", stem):
+        title = "Úvod k otázkam"
+    elif re.fullmatch(r"l\d+q\d+p", stem):
+        title = "Otázka"
+    else:
+        title = "Hlas"
+    return f"{title} · {name}"
+
+
+def _document_label(path):
+    name = PurePosixPath(path).name
+    return _DOCUMENT_TITLES.get(name.lower(), name)
 
 
 def _play_pcm(parent, clip: SndClip, finished, failed):
@@ -119,7 +143,7 @@ def build_card_simulator():
     from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen
     from PySide6.QtWidgets import (
         QComboBox, QFileDialog, QGraphicsScene, QGraphicsView, QHBoxLayout, QLabel,
-        QListWidget, QPushButton, QSplitter, QVBoxLayout, QWidget,
+        QListWidget, QListWidgetItem, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget,
     )
 
     # Fixed physical scale and orientation for drawings composed of several PMDs.
@@ -183,10 +207,26 @@ def build_card_simulator():
             self._flow = None
             self._event = None
             self._cancel_audio = None
+            self._preview_clip = None
+            self._return_to_export = None
 
             layout = QVBoxLayout(self)
+            heading = QHBoxLayout()
+            self._title = QLabel("Náhľad karty")
+            self._title.setObjectName("cardPreviewTitle")
+            self._title.setTextFormat(Qt.TextFormat.PlainText)
+            self._title.setWordWrap(True)
+            font = self._title.font()
+            font.setBold(True)
+            font.setPointSize(font.pointSize() + 4)
+            self._title.setFont(font)
+            heading.addWidget(self._title, 1)
+            self._back = control("Späť k úpravám", "cardPreviewBack", self._go_back, heading)
+            self._back.hide()
+            layout.addLayout(heading)
+
             sources = QHBoxLayout()
-            control("Otvoriť SD priečinok…", "cardSimulationOpenSd", self.choose_source, sources)
+            control("Otvoriť priečinok karty…", "cardSimulationOpenSd", self.choose_source, sources)
             control("Otvoriť .quincy…", "cardSimulationOpenPackage", self.choose_package, sources)
             self._cards = QComboBox()
             self._cards.setObjectName("cardSimulationCards")
@@ -200,6 +240,9 @@ def build_card_simulator():
             self._source_label.setWordWrap(True)
             layout.addWidget(self._source_label)
 
+            self._documents = QHBoxLayout()
+            layout.addLayout(self._documents)
+
             self._status = QLabel()
             self._status.setObjectName("cardSimulationStatus")
             self._status.setTextFormat(Qt.TextFormat.PlainText)
@@ -208,6 +251,15 @@ def build_card_simulator():
             layout.addWidget(self._status)
 
             splitter = QSplitter(Qt.Orientation.Horizontal)
+            drawing_panel = QWidget()
+            drawing_layout = QVBoxLayout(drawing_panel)
+            drawing_layout.setContentsMargins(0, 0, 0, 0)
+            self._drawings = QComboBox()
+            self._drawings.setObjectName("cardPreviewDrawings")
+            self._drawings.setAccessibleName("Kresba na zobrazenie")
+            self._drawings.setPlaceholderText("Bez kresby")
+            self._drawings.currentIndexChanged.connect(self._show_preview_drawing)
+            drawing_layout.addWidget(self._drawings)
             self._paper = PaperView(QGraphicsScene(paper_rect, self))
             self._paper.setObjectName("cardSimulationPaper")
             self._paper.setAccessibleName("Kresba karty")
@@ -215,19 +267,42 @@ def build_card_simulator():
             self._paper.setRenderHint(QPainter.RenderHint.Antialiasing)
             self._paper.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self._paper.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            splitter.addWidget(self._paper)
+            drawing_layout.addWidget(self._paper, 1)
+            splitter.addWidget(drawing_panel)
+
+            self._panes = QTabWidget()
+            sounds_panel = QWidget()
+            sounds_layout = QVBoxLayout(sounds_panel)
+            self._sounds = QListWidget()
+            self._sounds.setObjectName("cardPreviewSounds")
+            self._sounds.setAccessibleName("Zvuky karty")
+            self._sounds.setWordWrap(True)
+            self._sounds.currentRowChanged.connect(self._sync_controls)
+            self._sounds.itemDoubleClicked.connect(self._play_preview_sound)
+            sounds_layout.addWidget(self._sounds, 1)
+            self._audio_status = QLabel()
+            self._audio_status.setTextFormat(Qt.TextFormat.PlainText)
+            self._audio_status.setWordWrap(True)
+            sounds_layout.addWidget(self._audio_status)
+            sound_buttons = QHBoxLayout()
+            self._play_clip = control("Prehrať zvuk", "cardPreviewPlay", self._play_preview_sound, sound_buttons)
+            self._stop_clip = control("Zastaviť zvuk", "cardPreviewStop", self._stop_preview_sound, sound_buttons)
+            sounds_layout.addLayout(sound_buttons)
+            self._panes.addTab(sounds_panel, "Zvuky karty")
+
             self._history = QListWidget()
             self._history.setObjectName("cardSimulationHistory")
             self._history.setAccessibleName("Priebeh prehrávania")
             self._history.setWordWrap(True)
-            splitter.addWidget(self._history)
+            self._panes.addTab(self._history, "Priebeh simulácie")
+            splitter.addWidget(self._panes)
             splitter.setStretchFactor(0, 3)
             splitter.setStretchFactor(1, 2)
             splitter.setSizes([600, 340])
             layout.addWidget(splitter, 1)
 
             playback = QHBoxLayout()
-            self._start = control("Spustiť kartu", "cardSimulationStart", self._start_card, playback)
+            self._start = control("Spustiť simuláciu", "cardSimulationStart", self._start_card, playback)
             self._stop = control("Zastaviť", "cardSimulationStop", self.stop, playback)
             self._skip = control("Preskočiť zvuk", "cardSimulationSkip", self._skip_sound, playback)
             playback.addStretch()
@@ -251,7 +326,22 @@ def build_card_simulator():
             self._cards.currentIndexChanged.connect(self._select_card)
             self._sync_controls()
 
-        def load_source(self, path: Path | str, folder: str | None = None) -> bool:
+        def show_export(self, path, folder=None, *, title="", documents=()) -> bool:
+            """Show the exported assets immediately, with full replay available on demand."""
+            return self.load_source(path, folder, title=title, documents=documents)
+
+        def set_export_return(self, callback):
+            self._return_to_export = callback
+            self._back.setVisible(callback is not None)
+
+        def _go_back(self):
+            if self._return_to_export is not None:
+                self.stop()
+                self._return_to_export()
+
+        def load_source(
+            self, path: Path | str, folder: str | None = None, *, title="", documents=(),
+        ) -> bool:
             """Load a local SD directory or a verified .quincy and select a card."""
             self.stop()
             try:
@@ -270,6 +360,12 @@ def build_card_simulator():
             self._source = source
             self._source_path = source_path
             self._archive_path = archive_path
+            self._title.setText(title or source.title or "Náhľad karty")
+            self.set_export_return(None)
+            if documents:
+                self._set_documents((label, Path(document)) for label, document in documents)
+            else:
+                self._set_documents((_document_label(document), document) for document in source.documents)
             self._cards.blockSignals(True)
             self._cards.clear()
             for name in source.folders:
@@ -280,6 +376,26 @@ def build_card_simulator():
             self._select_card()
             return True
 
+        def _set_documents(self, documents):
+            while self._documents.count():
+                item = self._documents.takeAt(0)
+                if button := item.widget():
+                    button.hide()
+                    button.setEnabled(False)
+                    button.deleteLater()
+            for label, document in documents:
+                control(label, "cardPreviewDocument",
+                        lambda _checked=False, path=document, title=label: self._open_document(path, title),
+                        self._documents)
+            self._documents.addStretch()
+
+        def _open_document(self, document, title):
+            try:
+                source = self._source.read_document(document) if isinstance(document, str) else document
+                show_pdf_preview(self, source, title)
+            except (OSError, QuincyError, ValueError) as exc:
+                self._message("PDF sa nepodarilo otvoriť", str(exc))
+
         def release_source(self, path: Path | str) -> None:
             """Release the selected package before another view saves over it."""
             if self._archive_path is None or self._archive_path != Path(path).resolve():
@@ -288,11 +404,14 @@ def build_card_simulator():
             self._source_stack.close()
             self._source = self._source_path = self._archive_path = None
             self._cards.clear()
+            self._title.setText("Náhľad karty")
+            self.set_export_return(None)
+            self._set_documents(())
             self._source_label.setText(_SOURCE_PROMPT)
             self._status.clear()
 
         def choose_source(self):
-            directory = QFileDialog.getExistingDirectory(self, "Otvoriť SD priečinok", self._starting_directory())
+            directory = QFileDialog.getExistingDirectory(self, "Otvoriť priečinok karty", self._starting_directory())
             if directory:
                 return self.load_source(directory)
             return False
@@ -314,13 +433,89 @@ def build_card_simulator():
             self.stop()
             self._paper.clear_paper()
             self._history.clear()
+            self._drawings.blockSignals(True)
+            self._drawings.clear()
+            self._sounds.clear()
+            self._audio_status.clear()
+            self._panes.setCurrentIndex(0)
             folder = self._cards.currentData()
-            if folder:
-                self._status.setText(f"Karta {format_payload('A', folder).raw} je pripravená.")
+            if not folder:
+                self._drawings.blockSignals(False)
+                self._sync_controls()
+                return
+            self._status.setText(f"Kód kartičky {format_payload('A', folder).raw}")
+            try:
+                events = tuple(preview_media(self._source.read_program(folder)))
+                for event in events:
+                    if event.kind == "drawing":
+                        number = self._drawings.count() + 1
+                        name = PurePosixPath(event.path).name
+                        title = "Kresba po správnej odpovedi" if event.feedback else f"Kresba {number}"
+                        self._drawings.addItem(f"{title} · {name}", event)
+                    else:
+                        item = QListWidgetItem(_sound_label(event))
+                        item.setData(Qt.ItemDataRole.UserRole, event)
+                        item.setToolTip(event.path)
+                        self._sounds.addItem(item)
+            except (QuincyError, OSError, ValueError) as exc:
+                self._message("Náhľad karty sa nepodarilo načítať", str(exc))
+            finally:
+                if self._drawings.count():
+                    self._drawings.setCurrentIndex(0)
+                self._drawings.blockSignals(False)
+            if self._sounds.count():
+                self._sounds.setCurrentRow(0)
+            else:
+                self._audio_status.setText("Táto karta neobsahuje zvukové klipy.")
+            self._show_preview_drawing()
+            self._sync_controls()
+
+        def _show_preview_drawing(self):
+            if self._flow is not None:
+                return
+            event = self._drawings.currentData()
+            self._paper.clear_paper()
+            if event is not None:
+                try:
+                    self._paper.add_drawing(self._source.read_media(event))
+                except (ArithmeticError, OSError, QuincyError, ValueError) as exc:
+                    self._message("Kresbu sa nepodarilo zobraziť", str(exc))
+
+        def _play_preview_sound(self):
+            item = self._sounds.currentItem()
+            if item is None or self._flow is not None:
+                return
+            self._stop_preview_sound()
+            token = self._preview_clip = object()
+            self._audio_status.setText(f"Prehráva sa · {item.text()}")
+            self._sync_controls()
+            try:
+                clip = self._source.read_media(item.data(Qt.ItemDataRole.UserRole))
+                self._cancel_audio = _play_pcm(
+                    self, clip, lambda: self._finish_preview_sound(token),
+                    lambda reason: self._finish_preview_sound(token, reason),
+                )
+            except (ImportError, OSError, QuincyError, RuntimeError, ValueError) as exc:
+                self._finish_preview_sound(token, str(exc))
+
+        def _finish_preview_sound(self, token, reason=None):
+            if self._preview_clip is token:
+                self._stop_preview_sound()
+                if reason:
+                    self._audio_status.setText(f"Zvuk sa nepodarilo prehrať. {reason}")
+
+        def _stop_preview_sound(self):
+            if self._preview_clip is not None:
+                self._preview_clip = None
+                self._stop_audio()
+                self._audio_status.clear()
+                self._sync_controls()
 
         def _start_card(self):
             if self._source is None:
                 return
+            self._stop_preview_sound()
+            self._panes.setCurrentWidget(self._history)
             self._paper.clear_paper()
             self._history.clear()
             folder = self._cards.currentData()
@@ -336,6 +531,7 @@ def build_card_simulator():
             running = self._flow is not None
             self._flow = None
             self._event = None
+            self._stop_preview_sound()
             self._stop_audio()
             self._sync_controls()
             if running:
@@ -350,6 +546,10 @@ def build_card_simulator():
             running = self._flow is not None
             kind = self._event.kind if self._event else None
             self._cards.setEnabled(self._cards.count() > 0 and not running)
+            self._drawings.setEnabled(self._drawings.count() > 0 and not running)
+            self._sounds.setEnabled(not running)
+            self._play_clip.setEnabled(not running and self._sounds.currentItem() is not None)
+            self._stop_clip.setEnabled(self._preview_clip is not None)
             self._start.setEnabled(self._cards.currentIndex() >= 0 and not running)
             self._stop.setEnabled(running)
             self._skip.setEnabled(kind == "sound")
@@ -434,5 +634,9 @@ def build_card_simulator():
         def closeEvent(self, event):
             self.stop()
             super().closeEvent(event)
+
+        def hideEvent(self, event):
+            self.stop()
+            super().hideEvent(event)
 
     return CardSimulator()

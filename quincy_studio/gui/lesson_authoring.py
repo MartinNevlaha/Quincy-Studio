@@ -12,7 +12,7 @@ from quincy_studio.engine import plan_lesson
 from quincy_studio.gui.authoring_jobs import bind_authoring_job
 
 
-def build_lesson_authoring(flux_path: Path | None, *, drawing_model_path: Path | None = None):
+def build_lesson_authoring(flux_path: Path | None, *, drawing_model_path: Path | None = None, on_export=None):
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import (
         QCompleter, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -60,7 +60,15 @@ def build_lesson_authoring(flux_path: Path | None, *, drawing_model_path: Path |
     status.setWordWrap(True)
     status.setObjectName("lessonExportStatus")
     form.addRow(status)
-    job = bind_authoring_job(widget, button, status, success=lambda result: f"Lekcia bola uložená do {result.root}.")
+
+    def success(completed):
+        result, title, folder = completed
+        if on_export is not None:
+            documents = (("Pracovný list", result.worksheet), ("Omaľovánky", result.coloring))
+            on_export(widget, result.package, folder, title=title, documents=documents)
+        return f"Lekcia bola uložená do {result.root}."
+
+    job = bind_authoring_job(widget, button, status, success=success)
 
     def pick_base():
         folder = QFileDialog.getExistingDirectory(widget, "Pôvodná SD karta", base.text())
@@ -93,8 +101,10 @@ def build_lesson_authoring(flux_path: Path | None, *, drawing_model_path: Path |
             else:
                 model = FluxDrawingModel(flux_path)
             lesson = plan_lesson(name, age=years, minutes=minutes, model=model)
-            return export_lesson(lesson, Path(output) / lesson.project.card_folder,
-                                 synth=PiperSynthesizer(), base_card=base_card)
+            project = lesson.project
+            result = export_lesson(lesson, Path(output) / project.card_folder,
+                                   synth=PiperSynthesizer(), base_card=base_card)
+            return result, project.title_sk, project.card_folder
 
         job(create, "Pripravujem kresby a pracovný list. Môže to chvíľu trvať.")
 

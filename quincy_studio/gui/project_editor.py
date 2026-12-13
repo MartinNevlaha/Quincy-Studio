@@ -42,7 +42,7 @@ def build_project_editor(
             actions = QHBoxLayout()
             self.open_button = QPushButton("Otvoriť .quincy…", objectName="openProject")
             self.save_button = QPushButton("Uložiť .quincy…", objectName="saveProject")
-            self.replay_button = QPushButton("Simulovať uloženú kartu", objectName="simulateProject")
+            self.replay_button = QPushButton("Náhľad uloženej karty", objectName="simulateProject")
             for button in (self.open_button, self.save_button, self.replay_button):
                 actions.addWidget(button)
             actions.addStretch()

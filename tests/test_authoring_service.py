@@ -19,6 +19,7 @@ from quincy_studio.authoring.service import (
     NoDrawableVariantError,
     UnknownObjectError,
     create_card,
+    export_card,
 )
 
 
@@ -103,3 +104,39 @@ def test_apple_word_exports_a_card(tmp_path):
         "nakresli mi jablko", model=FakeModel(), synth=FakeSynth(),
         base_card=tmp_path / "base", dest=dest, backup_path=tmp_path / "backup",
     ).ok
+
+
+def test_export_creates_separate_card_folders_without_a_user_backup(tmp_path):
+    base = tmp_path / "base"
+    _minimal_base_card(base)
+    downloads = tmp_path / "Downloads"
+    downloads.mkdir()
+    existing = downloads / "Version.txt"
+    existing.write_text("unrelated", encoding="utf-8")
+
+    def export(word):
+        return export_card(word, model=FakeModel(), synth=FakeSynth(), base_card=base, parent=downloads)
+
+    first = export("mačka")
+    second = export("jablko")
+    with pytest.raises(UnknownObjectError):
+        export("xyzzy")
+
+    assert first.dest != second.dest
+    for report in (first, second):
+        assert report.dest.parent == downloads
+        assert (report.dest / report.ias_path.lstrip("/")).is_file()
+        assert validate_sd_image(report.dest).ok
+    assert set(downloads.iterdir()) == {existing, first.dest, second.dest}
+    assert existing.read_text(encoding="utf-8") == "unrelated"
+    assert {path.name for path in base.iterdir()} == {"Effects", "Version.txt"}
+
+
+def test_export_refuses_an_output_folder_inside_the_original_card(tmp_path):
+    base = tmp_path / "base"
+    _minimal_base_card(base)
+    parent = base / "Effects"
+    contents = sorted(parent.iterdir())
+    with pytest.raises(ValueError, match="mimo pôvodnej SD karty"):
+        export_card("mačka", model=FakeModel(), synth=FakeSynth(), base_card=base, parent=parent)
+    assert sorted(parent.iterdir()) == contents

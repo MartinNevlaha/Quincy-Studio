@@ -195,6 +195,7 @@ def test_scenario_editor_exports_ias_from_added_play_block(app: QApplication, tm
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(target), ""))
     window = build_main_window()
     try:
+        window.findChild(QAction, "openScenarioEditor").trigger()
         window.findChild(QLineEdit, "scenarioTitle").setText("Kreslenie")
         scenario = window.findChild(QWidget, "scenarioEditor")
         add = window.findChild(QPushButton, "addScenarioBlock")
@@ -211,55 +212,126 @@ def test_scenario_editor_exports_ias_from_added_play_block(app: QApplication, tm
         window.findChild(QPushButton, "saveScenarioIas").click()
         program = parse_ias(target)
         assert any(op.path == "/scen001/L0S0.snd" for line in program.lines for op in line.instructions)
+        assert window.findChild(QTabWidget).currentWidget() is scenario
+        assert "[P:/scen001/L0S0.snd]" in preview.toPlainText()
+    finally:
+        window.close()
+
+
+def test_scenario_package_opens_in_simulator_and_returns_to_editor(app: QApplication, tmp_path, monkeypatch):
+    from time import sleep
+
+    from PySide6.QtWidgets import QComboBox, QFileDialog, QInputDialog, QLineEdit
+    from quincy_studio.gui import scenario_editor
+    from tests.test_authoring_service import FakeSynth
+
+    target = tmp_path / "scenar.quincy"
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Poďme kresliť.", True))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(tmp_path / "scenar"), ""))
+    monkeypatch.setattr(scenario_editor, "PiperSynthesizer", FakeSynth)
+    window = build_main_window()
+    try:
+        window.findChild(QAction, "openScenarioEditor").trigger()
+        tabs = window.findChild(QTabWidget)
+        scenario = tabs.currentWidget()
+        title = window.findChild(QLineEdit, "scenarioTitle")
+        title.setText("Kreslenie")
+        window.findChild(QPushButton, "addScenarioBlock").click()
+        package = next(button for button in scenario.findChildren(QPushButton) if ".quincy" in button.text())
+        package.click()
+        title.setText("Upravený názov")
+        for _ in range(250):
+            if package.isEnabled():
+                break
+            sleep(0.02)
+            app.processEvents()
+        assert target.is_file(), [label.text() for label in scenario.findChildren(QLabel)]
+        assert tabs.currentWidget().objectName() == "cardSimulator"
+        assert window.findChild(QLabel, "cardPreviewTitle").text() == "Kreslenie"
+        assert window.findChild(QComboBox, "cardSimulationCards").currentData() == "scen001"
+        window.findChild(QPushButton, "cardPreviewBack").click()
+        assert tabs.currentWidget() is scenario
+        assert title.text() == "Upravený názov"
+        assert any(str(target) in label.text() for label in scenario.findChildren(QLabel))
+
+        package.click()
+        for _ in range(250):
+            if package.isEnabled():
+                break
+            sleep(0.02)
+            app.processEvents()
+        assert tabs.currentWidget() is scenario
+        assert any("Export sa nepodaril" in label.text() for label in scenario.findChildren(QLabel))
     finally:
         window.close()
 
 
 def test_lesson_form_starts_export_with_entered_values(app: QApplication, tmp_path, monkeypatch):
     from time import sleep
-    from types import SimpleNamespace
 
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QFileDialog, QLineEdit, QSpinBox
-    from quincy_studio.gui import lesson_authoring
+    from PySide6.QtWidgets import QComboBox, QFileDialog, QLineEdit, QSpinBox
+    from quincy_studio.authoring.quincydraw import FakeModel
+    from quincy_studio.gui import card_simulator, lesson_authoring
+    from tests.test_authoring_service import FakeSynth
 
-    model = object()
+    model = FakeModel()
     monkeypatch.setattr(lesson_authoring, "FluxDrawingModel", lambda path: model)
-    monkeypatch.setattr(lesson_authoring, "PiperSynthesizer", lambda: None)
+    monkeypatch.setattr(lesson_authoring, "PiperSynthesizer", FakeSynth)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
     calls = []
+    documents = []
+    monkeypatch.setattr(card_simulator, "show_pdf_preview", lambda _parent, path, title: documents.append((title, path)))
+    plan_lesson = lesson_authoring.plan_lesson
 
     def generate(topic, *, age, minutes, model):
         calls.append((topic, age, minutes, model))
-        return SimpleNamespace(project=SimpleNamespace(card_folder="lsabcde"))
+        return plan_lesson(topic, age=age, minutes=minutes, model=model, folder="lsabcde")
 
     monkeypatch.setattr(lesson_authoring, "plan_lesson", generate)
-    monkeypatch.setattr(lesson_authoring, "export_lesson", lambda lesson, path, **kwargs: SimpleNamespace(root=path))
     window = build_main_window(drawing_flux_path=tmp_path)
     try:
+        window.findChild(QPushButton, "studioGoLessons").click()
         window.findChild(QLineEdit, "lessonTopic").setText("Ovocie")
         window.findChild(QSpinBox, "lessonAge").setValue(7)
         window.findChild(QSpinBox, "lessonDuration").setValue(15)
         button = window.findChild(QPushButton, "exportLesson")
         button.click()
-        for _ in range(40):
+        for _ in range(160):
             if button.isEnabled():
                 break
             QTest.qWait(20)
             sleep(0.005)
         assert calls == [("Ovocie", 7, 15, model)]
+        tabs = window.findChild(QTabWidget)
+        assert tabs.currentWidget().objectName() == "cardSimulator"
+        assert window.findChild(QLabel, "cardPreviewTitle").text() == "Ovocie"
+        assert window.findChild(QComboBox, "cardSimulationCards").currentData() == "lsabcde"
+        assert (tmp_path / "lsabcde" / "lekcia.quincy").is_file()
+        assert (tmp_path / "lsabcde" / "pracovny-list.pdf").is_file()
+        assert (tmp_path / "lsabcde" / "omalovanky.pdf").is_file()
+        for document in window.findChildren(QPushButton, "cardPreviewDocument"):
+            if document.isEnabled():
+                document.click()
+        assert documents == [
+            ("Pracovný list", tmp_path / "lsabcde" / "pracovny-list.pdf"),
+            ("Omaľovánky", tmp_path / "lsabcde" / "omalovanky.pdf"),
+        ]
+        window.findChild(QPushButton, "cardPreviewBack").click()
+        assert tabs.currentWidget().objectName() == "lessonAuthoring"
         assert "lsabcde" in window.findChild(QLabel, "lessonExportStatus").text()
     finally:
         window.close()
 
 
 def test_studio_lesson_uses_bundled_drawing_model_without_flux(app: QApplication, tmp_path, monkeypatch):
-    from types import SimpleNamespace
+    from time import sleep
 
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QFileDialog, QLineEdit
     from quincy_studio.authoring.quincydraw import FakeModel
     from quincy_studio.gui import lesson_authoring
+    from tests.test_authoring_service import FakeSynth
 
     local_drawing = tmp_path / "quincy-draw.onnx"
     local_drawing.touch()
@@ -269,22 +341,19 @@ def test_studio_lesson_uses_bundled_drawing_model_without_flux(app: QApplication
         captured.append(path)
         return FakeModel()
 
-    def save_lesson(_lesson, path, **_kwargs):
-        path.mkdir()
-        return SimpleNamespace(root=path)
-
     monkeypatch.setattr(lesson_authoring, "load_drawing_model", load_model)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
-    monkeypatch.setattr(lesson_authoring, "export_lesson", save_lesson)
+    monkeypatch.setattr(lesson_authoring, "PiperSynthesizer", FakeSynth)
     window = build_main_window(drawing_flux_path=tmp_path / "flux", drawing_model_path=local_drawing)
     try:
         window.findChild(QLineEdit, "lessonTopic").setText("jablko")
         button = window.findChild(QPushButton, "exportLesson")
         button.click()
-        for _ in range(50):
+        for _ in range(160):
             if button.isEnabled():
                 break
             QTest.qWait(20)
+            sleep(0.005)
         assert captured == [local_drawing]
         assert any(path.is_dir() for path in tmp_path.glob("ls*"))
     finally:

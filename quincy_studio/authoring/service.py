@@ -24,7 +24,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from shutil import rmtree
+from tempfile import TemporaryDirectory, mkdtemp
 
+from quincy_formats.sdimage import backup_sd_image
 from quincy_studio.authoring.nlp import CategoryMatch
 from quincy_studio.authoring.projects import (
     NoDrawableVariantError,
@@ -39,6 +42,7 @@ from quincy_studio.packaging.builder import build_complete_sd_image
 # Re-exported so callers keep one import path for the authoring exceptions.
 __all__ = [
     "create_card",
+    "export_card",
     "ExportReport",
     "UnknownObjectError",
     "NoDrawableVariantError",
@@ -126,3 +130,32 @@ def create_card(
         pmd_path=f"/{project.card_folder}/L0D0.pmd",
         clip_count=len(approvals),
     )
+
+
+def export_card(
+    word: str,
+    *,
+    model: DrawingModel,
+    synth,
+    base_card: Path,
+    parent: Path,
+    variants: int = 4,
+    seed: int | None = None,
+) -> ExportReport:
+    """Export a new standalone card folder under a user-selected directory."""
+    parent = Path(parent).resolve()
+    if parent.is_relative_to(Path(base_card).resolve()):
+        raise ValueError("Vyberte priečinok mimo pôvodnej SD karty.")
+
+    with TemporaryDirectory(prefix="quincy-card-backup-") as scratch:
+        dest = Path(mkdtemp(prefix="Quincy-card-", dir=parent))
+        try:
+            backup = Path(scratch) / "backup"
+            backup_sd_image(dest, backup)
+            return create_card(
+                word, model=model, synth=synth, base_card=base_card, dest=dest,
+                backup_path=backup, variants=variants, seed=seed,
+            )
+        except Exception:
+            rmtree(dest)
+            raise
