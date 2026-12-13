@@ -157,3 +157,132 @@ def test_drawing_editor_reads_the_original_photo_without_tracing(app, tmp_path, 
         assert "pes" in widget.findChild(QLabel, "drawingStatus").text()
     finally:
         widget.close()
+
+
+def test_all_studio_pages_reachable_from_sidebar(app):
+    window = build_main_window()
+    try:
+        tabs = window.findChild(QTabWidget)
+        pages = set()
+        for button in window.findChildren(QPushButton):
+            if button.property("studioNavigation"):
+                button.click()
+                pages.add(tabs.currentIndex())
+        assert pages == set(range(tabs.count()))
+    finally:
+        window.close()
+
+
+def test_lesson_export_opens_simulator_and_editable_project_and_preserves_previous(app, tmp_path, monkeypatch):
+    from time import monotonic, sleep
+    from PySide6.QtWidgets import QComboBox
+    from quincy_studio.authoring.quincydraw import FakeModel
+    from quincy_studio.gui import lesson_authoring
+    from tests.test_authoring_service import FakeSynth
+
+    pytest.importorskip("reportlab")
+    pytest.importorskip("qrcode")
+    model = tmp_path / "drawing.onnx"
+    model.touch()
+    monkeypatch.setattr(lesson_authoring, "load_drawing_model", lambda path: FakeModel())
+    monkeypatch.setattr(lesson_authoring, "PiperSynthesizer", FakeSynth)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
+    window = build_main_window(drawing_model_path=model)
+    try:
+        window.findChild(QPushButton, "studioGoLessons").click()
+        choices = window.findChild(QComboBox, "lessonThemes")
+        assert choices and choices.findText("Ovocie") >= 0
+        choices.setCurrentText("Ovocie")
+        export = window.findChild(QPushButton, "exportLesson")
+        for _ in range(2):
+            export.click()
+            end = monotonic() + 6
+            while not export.isEnabled() and monotonic() < end:
+                app.processEvents()
+                sleep(.01)
+        assert len(list(tmp_path.glob("*/lekcia.quincy"))) == 2
+        window.findChild(QPushButton, "lessonSimulate").click()
+        assert window.findChild(QTabWidget).currentWidget().objectName() == "cardSimulator"
+        assert window.findChild(QComboBox, "cardSimulationCards").currentText().startswith("ls")
+        window.findChild(QPushButton, "studioGoLessons").click()
+        window.findChild(QPushButton, "lessonEdit").click()
+        assert window.findChild(QTabWidget).currentWidget().objectName() == "projectEditor"
+        assert window.findChild(QComboBox, "projectCard").count() == 3
+    finally:
+        window.close()
+
+
+def test_lesson_export_rejects_output_inside_original_even_without_base_field(app, tmp_path, monkeypatch):
+    from tests.test_authoring_service import _minimal_base_card
+    from quincy_studio.gui import lesson_authoring
+    _minimal_base_card(tmp_path)
+    (tmp_path / "Effects/PowerOnSound.snd").write_bytes(b"00")
+    model = tmp_path.parent / "missing.onnx"
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path / "Effects"))
+    monkeypatch.setattr(lesson_authoring, "FluxDrawingModel", lambda *_: None)
+    window = build_main_window(drawing_model_path=model)
+    try:
+        window.findChild(QLineEdit, "lessonTopic").setText("Ovocie")
+        window.findChild(QPushButton, "exportLesson").click()
+        assert "mimo" in window.findChild(QLabel, "lessonExportStatus").text()
+    finally:
+        window.close()
+
+
+def test_recent_saved_lesson_can_be_reopened_from_home(app, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QComboBox
+    source = tmp_path / "source"
+    card = source / "test001"
+    card.mkdir(parents=True)
+    (card / "01.ias").write_text("{[B:]}\n")
+    package = pack(source, tmp_path / "test.quincy", title="Moja prvá lekcia")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(package), ""))
+    window = build_main_window()
+    window.findChild(QPushButton, "homeOpenProject").click()
+    window.close()
+    second = build_main_window()
+    try:
+        recent = second.findChild(QComboBox, "recentFiles")
+        assert recent and "Moja prvá lekcia" in recent.currentText()
+        second.findChild(QPushButton, "openRecent").click()
+        assert "Moja prvá lekcia" in second.findChild(QLabel, "projectStatus").text()
+        second.findChild(QPushButton, "simulateProject").click()
+        second.findChild(QPushButton, "previewTransfer").click()
+        assert second.findChild(QTabWidget).currentWidget().objectName() == "sdDashboard"
+        assert not second.findChild(QPushButton, "sdWrite").isEnabled()
+        assert not second.findChild(QPushButton, "sdPendingLesson").isHidden()
+    finally:
+        second.close()
+
+
+def test_installer_actions_are_always_visible_and_can_explain_missing_files(app, tmp_path):
+    window = build_main_window(android_apk_path=tmp_path / "absent.apk")
+    try:
+        for name in ("homeInstallSlovak", "homeAndroidInstall"):
+            button = window.findChild(QPushButton, name)
+            assert button and not button.isHidden()
+        assert window.findChild(QAction, "openAndroidInstall")
+        assert window.findChild(QAction, "installSlovak")
+        window.findChild(QPushButton, "homeInstallSlovak").click()
+        assert window.findChild(QTabWidget).currentWidget().objectName() == "sdDashboard"
+        assert not window.findChild(QPushButton, "sdInstallSlovak").isHidden()
+        assert not window.findChild(QPushButton, "sdWrite").isEnabled()
+    finally:
+        window.close()
+
+
+def test_source_uses_installed_slovak_set_when_local_file_is_missing(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import app as studio
+
+    monkeypatch.setattr(studio, "_MODELS", tmp_path / "source/models")
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "data"))
+    local = tmp_path / "source" / studio.SLOVAK_SD_PACKAGE
+    installed = tmp_path / "data/quincy-studio/studio-sk" / studio.SLOVAK_SD_PACKAGE
+    assert studio._bundled_file(local) == local
+    installed.parent.mkdir(parents=True)
+    installed.touch()
+    assert studio._bundled_file(local) == installed
+    local.parent.mkdir(parents=True)
+    local.touch()
+    assert studio._bundled_file(local) == local

@@ -67,3 +67,13 @@ def mounted_quincy_cards() -> tuple[MountedQuincyCard, ...]:
             # Mounted volumes can disappear while polling.
             continue
     return tuple(cards.values())
+
+
+def require_local_export(path: Path, *, base_card: Path | None = None) -> None:
+    """Keep authoring exports outside card trees, including paths through links."""
+    output = Path(path).expanduser().resolve()
+    if base_card is not None and output.is_relative_to(base_card.resolve()):
+        raise ValueError("Vyberte miesto v počítači mimo pôvodnej SD karty.")
+    for parent in (output, *output.parents):
+        if (parent / "Effects").is_dir() and has_quincy_layout(parent):
+            raise ValueError("Vyberte miesto mimo karty a jej záloh. Na prenos použite časť Pamäťová karta.")

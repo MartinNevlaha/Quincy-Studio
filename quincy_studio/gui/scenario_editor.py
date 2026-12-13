@@ -8,6 +8,7 @@ from quincy_formats.errors import QuincyError
 from quincy_studio.audio.piper import PiperSynthesizer
 from quincy_studio.authoring.scenario import Ask, Draw, End, Narrate, Repeat, compile_scenario, export_scenario, preview_scenario
 from quincy_studio.gui.authoring_jobs import bind_authoring_job
+from quincy_studio.gui.sd_volumes import require_local_export
 from quincy_studio.importers.vectorize import compile_robot_drawing, import_robot_drawing
 
 
@@ -189,6 +190,7 @@ def build_scenario_editor(*, on_export=None):
             if action == "ias":
                 filename, _ = QFileDialog.getSaveFileName(widget, "Uložiť IAS", "01.ias", "Quincy IAS (*.ias)")
                 if filename:
+                    require_local_export(Path(filename))
                     Path(filename).write_text(preview_scenario(project), encoding="ascii", newline="")
                     status.setText(f"IAS bol uložený do {filename}.")
                 return
@@ -196,6 +198,7 @@ def build_scenario_editor(*, on_export=None):
             if not filename:
                 return
             destination = Path(filename).absolute()
+            require_local_export(destination)
             if not destination.suffix:
                 destination = destination.with_suffix(".quincy")
             if destination.suffix.lower() != ".quincy":

@@ -125,8 +125,8 @@ def test_export_creates_separate_card_folders_without_a_user_backup(tmp_path):
     assert first.dest != second.dest
     for report in (first, second):
         assert report.dest.parent == downloads
-        assert (report.dest / report.ias_path.lstrip("/")).is_file()
-        assert validate_sd_image(report.dest).ok
+        assert (report.dest / "sd" / report.ias_path.lstrip("/")).is_file()
+        assert validate_sd_image(report.dest / "sd").ok
     assert set(downloads.iterdir()) == {existing, first.dest, second.dest}
     assert existing.read_text(encoding="utf-8") == "unrelated"
     assert {path.name for path in base.iterdir()} == {"Effects", "Version.txt"}
@@ -140,3 +140,30 @@ def test_export_refuses_an_output_folder_inside_the_original_card(tmp_path):
     with pytest.raises(ValueError, match="mimo pôvodnej SD karty"):
         export_card("mačka", model=FakeModel(), synth=FakeSynth(), base_card=base, parent=parent)
     assert sorted(parent.iterdir()) == contents
+
+
+@pytest.mark.parametrize("with_base", [False, True])
+def test_export_card_creates_editable_project_and_qr_without_changing_original(tmp_path, with_base):
+    pytest.importorskip("qrcode")
+    from quincy_studio.authoring import service
+    from quincy_studio.packaging.quincy_pkg import unpack
+    from quincy_studio.packaging.sd_lesson import stage_sd_lesson
+
+    base = tmp_path / "original"
+    _minimal_base_card(base)
+    before = sorted(base.rglob("*"))
+    result = service.export_card("mačka", model=FakeModel(), synth=FakeSynth(),
+                                 base_card=base if with_base else None, parent=tmp_path)
+    assert sorted(base.rglob("*")) == before
+    assert result.dest.parent == tmp_path
+    assert result.folder != "cat0000"
+    package = result.dest / "karticka.quincy"
+    assert unpack(package).projects()[0].title_sk == "mačka"
+    assert f"!A{result.folder}" in (result.dest / "qr.svg").read_text()
+    stage_sd_lesson(package, tmp_path / "staged")
+    assert validate_sd_image(tmp_path / "staged").ok
+    assert (result.dest / "sd/Effects").is_dir() == with_base
+    if with_base:
+        assert (result.dest / "sd/Version.txt").read_bytes() == (base / "Version.txt").read_bytes()
+    with pytest.raises(ValueError, match="mimo"):
+        service.export_card("mačka", model=FakeModel(), synth=FakeSynth(), base_card=base, parent=base)

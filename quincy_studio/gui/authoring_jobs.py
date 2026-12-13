@@ -25,7 +25,9 @@ def bind_authoring_job(widget, button, status, *, success):
         button.setEnabled(True)
         try:
             result = completed.result()
-        except (QuincyError, OSError, ImportError, ValueError) as exc:
+        except KeyError as exc:
+            status.setText(f"V lokálnom modeli chýba požadovaná kresba. {exc}")
+        except (QuincyError, OSError, ImportError, ValueError, RuntimeError) as exc:
             status.setText(f"Export sa nepodaril. {exc}")
         else:
             status.setText(success(result))

@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from quincy_formats import ValidationReport, build_manifest, read_manifest, validate_sd_image
 from quincy_formats.manifest import MANIFEST_FILENAME
 
+from quincy_studio.qr.payload import sk_answer_to_ascii
+
 from .quincy_pkg import pack, unpack
 
 
@@ -93,14 +95,39 @@ def build_slovak_update(
         return candidate.replace(output)
 
 
-def _update_description(archive) -> tuple[str, dict, dict]:
+def localize_spelling(program: bytes, folder: str, word: str) -> bytes:
+    """Replace the letter quiz locally, retaining the owner's drawing instructions."""
+    lines = program.decode("ascii").splitlines()
+    questions = [i for i, line in enumerate(lines) if re.search(r"\[C:[a-zA-Z]\]", line)]
+    if not questions:
+        raise ValueError(f"V programe {folder} chýba hláskovanie.")
+    start, stop = questions[0], questions[-1] + 1
+    prompt = re.compile(r"\{\[P:/[^/]+/L[0-9]+\.snd\](?:\[B:\])?\}")
+    while start and not lines[start - 1].strip():
+        start -= 1
+    if start and prompt.fullmatch(lines[start - 1]):
+        start -= 1
+    while stop < len(lines) and not lines[stop].strip():
+        stop += 1
+    if stop < len(lines) and prompt.fullmatch(lines[stop]):
+        stop += 1
+    quiz = [f"{{[P:/{folder}/K00.snd]}}"]
+    for index, letter in enumerate(word.upper(), 1):
+        symbol = sk_answer_to_ascii(letter).lower()
+        stem = f"/{folder}/K{index:02}"
+        tip = f"Tip{letter}" if letter.isascii() else f"U{ord(letter):03X}"
+        quiz.append(f"{{[C:{symbol}][a:{stem}.snd][b:/Effects/WS.snd][c:{stem}.pmd][e:/Effects/Tips/{tip}.snd]}}")
+    return ("\n".join([*lines[:start], *quiz, *lines[stop:]]) + "\n").encode("ascii")
+
+
+def _update_description(archive) -> tuple[str, dict, dict, dict]:
     try:
         data = json.loads(archive.read(_UPDATE))
         version, basis, changes = data["version"], data["basis"], data["changes"]
     except (KeyError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("Slovenská sada má poškodený popis inštalácie.") from exc
     if (
-        data.get("format") != 1
+        data.get("format") not in (1, 2)
         or not isinstance(version, str) or not re.fullmatch(r"[0-9]{3}", version)
         or not isinstance(basis, dict) or not basis
         or not isinstance(changes, dict) or not changes
@@ -114,7 +141,31 @@ def _update_description(archive) -> tuple[str, dict, dict]:
         or set(archive.namelist()) - _PACKAGE_METADATA != set(changes) | {_UPDATE}
     ):
         raise ValueError("Slovenská sada má poškodený popis inštalácie.")
-    return version, basis, changes
+    spelling = {}
+    if data["format"] == 2:
+        spelling = data.get("spelling")
+        if (not isinstance(spelling, dict) or not spelling or any(
+            name not in basis or not re.fullmatch(r"[a-zA-Z0-9]{7}/01\.ias", name)
+            or not isinstance(item, list) or len(item) != 2
+            or not isinstance(item[0], str) or not item[0].isalpha() or len(item[0]) > 32
+            or not isinstance(item[1], str) or not _DIGEST.fullmatch(item[1])
+            for name, item in spelling.items()
+        ) or any(not (name.endswith(".snd") or re.fullmatch(r"[a-zA-Z0-9]{7}/K[0-9]{2}\.pmd", name))
+                 for name in changes)):
+            raise ValueError("Chybná sada slovenských nahrávok a písmen.")
+    return version, basis, changes, spelling
+
+
+def _stage_program(source, destination, projected, name, entry, spelling):
+    word, digest = spelling[name]
+    localized = localize_spelling(source.read_bytes(), name.split("/")[0], word)
+    if hashlib.sha256(localized).hexdigest() != digest:
+        raise ValueError(f"Nesúhlasí výsledok hláskovania pre {name}.")
+    staged = destination / entry.path
+    staged.parent.mkdir(parents=True, exist_ok=True)
+    with staged.open("xb") as file:
+        file.write(localized)
+    projected.write_bytes(localized)
 
 
 def stage_slovak_update(package_path: Path, backup: Path, destination: Path) -> ValidationReport:
@@ -124,7 +175,7 @@ def stage_slovak_update(package_path: Path, backup: Path, destination: Path) -> 
     if len(lookup) != len(entries):
         raise ValueError("Na karte sú nejednoznačné názvy súborov.")
     with unpack(package_path).verified_archive() as archive:
-        version, basis, changes = _update_description(archive)
+        version, basis, changes, spelling = _update_description(archive)
         version_entry = lookup.get("version.txt")
         if version_entry is None or _version(backup / version_entry.path) != version:
             raise ValueError(f"Táto slovenská sada je určená pre anglický obsah Quincy vo verzii {version}.")
@@ -134,11 +185,16 @@ def stage_slovak_update(package_path: Path, backup: Path, destination: Path) -> 
             copyfile(backup / version_entry.path, projected / "Version.txt")
             for name, expected in basis.items():
                 entry = lookup.get(name.casefold())
-                if entry is None or entry.sha256 != expected:
-                    raise ValueError(f"Táto karta nezodpovedá podporovanej sade Quincy {version}. Súbor: {name}")
                 path = projected / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                copyfile(backup / entry.path, path)
+                if entry is not None and name in spelling and entry.sha256 == expected:
+                    _stage_program(backup / entry.path, destination, path, name, entry, spelling)
+                elif entry is not None and (entry.sha256 == expected or
+                                            name in spelling and entry.sha256 == spelling[name][1]):
+                    copyfile(backup / entry.path, path)
+                else:
+                    raise ValueError(f"Karta nezodpovedá sade Quincy {version}. Súbor: {name}. "
+                                     "Skontrolujte kartu a skúste možnosť Pracovať na kópii.")
             for name, expected in changes.items():
                 entry = lookup.get(name.casefold())
                 current_hash = entry.sha256 if entry is not None else None

@@ -4,19 +4,21 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+
 from zipfile import BadZipFile
 
 from quincy_formats import PmdSegment, QuincyError, read_pmd
 from quincy_studio.packaging.project_archive import ProjectArchive
 
 from .authoring_jobs import AUTHORING_EXECUTOR
+from .sd_volumes import require_local_export
 
 _PACKAGE_ERRORS = (OSError, QuincyError, RuntimeError, ValueError, BadZipFile)
 _PACKAGE_FILTER = "Quincy (*.quincy)"
 
 
 def build_project_editor(
-    *, on_simulate=None, on_edit_drawing=None, can_replace=None, on_loaded=None, before_save=None, synthesizer=None,
+    *, on_simulate=None, on_edit_drawing=None, can_replace=None, on_loaded=None, on_document=None, before_save=None, synthesizer=None,
 ):
     """Build the portable project editor without importing Qt at module import time."""
     from PySide6.QtCore import QSignalBlocker, Qt, QTimer
@@ -161,6 +163,7 @@ def build_project_editor(
 
         def _prepare_save(self, target):
             try:
+                require_local_export(target)
                 if before_save is not None:
                     before_save(target)
             except _PACKAGE_ERRORS as exc:
@@ -208,6 +211,8 @@ def build_project_editor(
 
         def _load_document(self, document, *, selected=None):
             self.document = document
+            if on_document is not None:
+                on_document(document.package.path, document.package.manifest.get("title") or document.package.path.stem)
             self.projects = {project.card_folder: project for project in document.projects}
             with QSignalBlocker(self.cards):
                 self.cards.clear()

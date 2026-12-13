@@ -451,6 +451,7 @@ def test_slovak_install_checks_english_card_and_confirms_before_writing(app, tmp
     monkeypatch.setattr(QMessageBox, "question", confirm)
     dashboard = _dashboard(slovak_package=package)
     install = _button(dashboard, "sdInstallSlovak")
+    assert not install.isHidden() and not install.isEnabled()
     _wait_for(install.isEnabled)
     _operation(dashboard, "sdInstallSlovak")
     _wait_for(lambda: (card / "Effects/PowerOnSound.snd").read_bytes() == b"\x03\x00")
@@ -460,3 +461,157 @@ def test_slovak_install_checks_english_card_and_confirms_before_writing(app, tmp
     assert (card / "base000/01.ias").read_bytes() == b"{[P:/Effects/PowerOnSound.snd][B:]}\n"
     backup = Path(dashboard.findChild(QLineEdit, "sdBackup").text())
     assert (backup / "Effects/PowerOnSound.snd").read_bytes() == b"\x02\x00"
+
+
+def test_backup_cannot_write_into_another_quincy_card(app, sd_paths):
+    target, other, _ = sd_paths
+    (other / "Effects").mkdir()
+    (other / "Effects/PowerOnSound.snd").write_bytes(b"00")
+    dashboard = _dashboard()
+    destination = other / "new-backup"
+    _paths(dashboard, target=target, backup=destination)
+    assert not _button(dashboard, "sdWorkingCopy").isEnabled()
+    assert not _button(dashboard, "sdRestore").isEnabled()
+    _operation(dashboard, "sdBackupCreate")
+    assert not destination.exists()
+    assert "mimo karty" in _details(dashboard)
+
+
+def test_repeat_backup_uses_new_directory_and_preserves_old(app, sd_paths):
+    target, _, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    (target / "Version.txt").write_bytes(b"2\n")
+    _operation(dashboard, "sdBackupCreate")
+    new = Path(dashboard.findChild(QLineEdit, "sdBackup").text())
+    assert new != backup and new.parent == backup.parent
+    assert (backup / "Version.txt").read_bytes() == b"1\n"
+    assert (new / "Version.txt").read_bytes() == b"2\n"
+    assert verify_manifest(new, read_manifest(new / "manifest.json")).ok
+
+
+def test_restore_backs_up_current_files_first_and_aborts_on_error(app, sd_paths, tmp_path, monkeypatch):
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import sd_dashboard
+
+    target, _, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    (target / "Version.txt").write_bytes(b"3\n")
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "app"))
+
+    def fail(*args, **kwargs):
+        raise OSError("no space")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sd_dashboard, "backup_sd_image", fail)
+        _operation(dashboard, "sdRestore")
+        assert (target / "Version.txt").read_bytes() == b"3\n"
+
+    _operation(dashboard, "sdRestore")
+    snapshot, = (tmp_path / "app/backups").iterdir()
+    assert str(snapshot) in _details(dashboard)
+    assert (snapshot / "Version.txt").read_bytes() == b"3\n"
+    assert (target / "Version.txt").read_bytes() == b"1\n"
+
+
+def test_choose_working_folder_enables_guided_lesson_and_backup(app, sd_paths, tmp_path, monkeypatch):
+    from PySide6.QtCore import QStandardPaths
+    from quincy_studio.gui import sd_dashboard
+    from quincy_studio.packaging.quincy_pkg import pack
+
+    target, source, _ = sd_paths
+    (target / "Effects").mkdir()
+    (target / "Effects/PowerOnSound.snd").write_bytes(b"\x00\x00")
+    (source / "newcard").mkdir()
+    (source / "newcard/01.ias").write_bytes(b"{[B:]}\n")
+    lesson = pack(source, tmp_path / "lekcia.quincy", title="Lekcia")
+    monkeypatch.setattr(sd_dashboard, "mounted_quincy_cards", lambda: ())
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "app"))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(target))
+    dashboard = _dashboard()
+    dashboard.show()
+    assert _button(dashboard, "sdBackupCreate").isVisible()
+    _operation(dashboard, "sdChooseTarget")
+    assert _button(dashboard, "sdChooseLesson").isEnabled()
+    backup = Path(dashboard.findChild(QLineEdit, "sdBackup").text())
+    assert verify_manifest(backup, read_manifest(backup / "manifest.json")).ok
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(lesson), ""))
+    _operation(dashboard, "sdChooseLesson")
+    _wait_for(_button(dashboard, "sdWrite").isEnabled)
+    assert not (target / "newcard").exists()
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    _operation(dashboard, "sdWrite")
+    assert (target / "newcard/01.ias").read_bytes() == b"{[B:]}\n"
+    assert not (backup / "newcard").exists()
+    dashboard.close()
+
+
+def test_working_copy_becomes_target_without_touching_card_or_backup(app, sd_paths, tmp_path, monkeypatch):
+    target, _, backup = sd_paths
+    (target / "Effects").mkdir()
+    (target / "Effects/PowerOnSound.snd").write_bytes(b"00")
+    original = build_manifest(target)
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
+    assert _button(dashboard, "sdWorkingCopy") is not None
+    _operation(dashboard, "sdWorkingCopy")
+    copy = Path(dashboard.findChild(QLineEdit, "sdTarget").text())
+    assert copy not in (backup, target) and copy.parent == tmp_path
+    assert build_manifest(copy) == build_manifest(target) == build_manifest(backup) == original
+    assert not (copy / "manifest.json").exists()
+    assert _button(dashboard, "sdChooseLesson").isEnabled()
+    (copy / "Version.txt").write_bytes(b"2\n")
+    assert build_manifest(target) == build_manifest(backup) == original
+
+
+def test_working_copy_refuses_damaged_backup(app, sd_paths, tmp_path, monkeypatch):
+    target, _, backup = sd_paths
+    dashboard = _dashboard()
+    _paths(dashboard, target=target, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    (backup / "Version.txt").write_bytes(b"tampered")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
+    assert _button(dashboard, "sdWorkingCopy") is not None
+    _operation(dashboard, "sdWorkingCopy")
+    assert dashboard.findChild(QLineEdit, "sdTarget").text() == str(target)
+    assert (target / "Version.txt").read_bytes() == b"1\n"
+    assert not list(tmp_path.glob("Quincy-*"))
+
+
+@pytest.mark.parametrize("consent", [False, True])
+def test_known_repairs_need_consent_and_only_change_new_copy(app, tmp_path, monkeypatch, consent):
+    target = tmp_path / "card"
+    (target / "Effects").mkdir(parents=True)
+    (target / "Effects/PowerOnSound.snd").write_bytes(b"00")
+    (target / "Version.txt").write_bytes(b"117\n")
+    (target / "fork000/bee0000").mkdir(parents=True)
+    (target / "fork000/bee0000/01.ias").write_bytes(b"{[B:]}\n")
+    (target / "zoo0000").mkdir()
+    (target / "zoo0000/S06.snd").write_bytes(b"00")
+    (target / "zoo0000/01.ias").write_bytes(b"{[P:/zoo0000/S06.snd]\r\n")
+    before = build_manifest(target)
+    dashboard = _dashboard()
+    backup = tmp_path / "backup"
+    _paths(dashboard, target=target, backup=backup)
+    _operation(dashboard, "sdBackupCreate")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
+    result = QMessageBox.StandardButton.Yes if consent else QMessageBox.StandardButton.No
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: result)
+    _operation(dashboard, "sdWorkingCopy")
+    copy = Path(dashboard.findChild(QLineEdit, "sdTarget").text())
+    assert copy not in (target, backup)
+    assert build_manifest(target) == build_manifest(backup) == before
+    if consent:
+        assert (copy / "bee0000/01.ias").is_file()
+        assert not (copy / "fork000/bee0000").exists()
+        assert (copy / "zoo0000/01.ias").read_bytes() == b"{[P:/zoo0000/S06.snd]}\r\n"
+        assert build_manifest(Path(dashboard.findChild(QLineEdit, "sdBackup").text())) == build_manifest(copy)
+    else:
+        assert build_manifest(copy) == before

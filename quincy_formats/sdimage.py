@@ -8,14 +8,15 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 from .errors import QuincyError
 from .manifest import (
     MANIFEST_FILENAME,
     ManifestError,
-    _walk_files,
     build_manifest,
+    manifest_digest,
     read_manifest,
     verify_manifest,
     write_manifest,
@@ -88,6 +89,9 @@ def backup_sd_image(
     root, destination = Path(root), Path(destination)
     if not root.is_dir():
         raise NotADirectoryError(f"backup source is not a directory: {root}")
+    if root.resolve().is_relative_to(destination.resolve()) or destination.resolve().is_relative_to(root.resolve()):
+        raise SdImageError(destination, "backup and source directories must be separate")
+    manifest = build_manifest(root, ignored_root_dirs=ignored_root_dirs)
     if destination.exists():
         if not overwrite:
             raise FileExistsError(f"backup destination already exists: {destination}")
@@ -97,23 +101,24 @@ def backup_sd_image(
     else:
         destination.mkdir(parents=True)
     copied: list[str] = []
-    for path in sorted(_walk_files(root, ignored_root_dirs)):
-        relative = path.relative_to(root).as_posix()
-        if relative == MANIFEST_FILENAME:
-            continue
+    for relative in manifest.entries:
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, target)
+        shutil.copy2(root / relative, target)
         copied.append(relative)
-    manifest = build_manifest(destination)
-    write_manifest(manifest, destination / MANIFEST_FILENAME)
     report = verify_manifest(destination, manifest)
     if not report.ok:
         raise SdImageError(destination, f"backup verification failed: {_summarize(report)}")
+    if build_manifest(root, ignored_root_dirs=ignored_root_dirs).entries != manifest.entries:
+        raise SdImageError(root, "backup verification failed: source changed during copy")
+    write_manifest(manifest, destination / MANIFEST_FILENAME)
     return WriteReport(tuple(sorted(copied)), (), destination, True, ())
 
 
-def restore_sd_image(backup: Path, destination: Path, *, overwrite: bool = False) -> WriteReport:
+def restore_sd_image(
+    backup: Path, destination: Path, *, overwrite: bool = False,
+    ignored_root_dirs: frozenset[str] = frozenset(),
+) -> WriteReport:
     """Restore backed-up files; never delete files that are not in the backup."""
     backup, destination = Path(backup), Path(destination)
     manifest_path = backup / MANIFEST_FILENAME
@@ -123,6 +128,11 @@ def restore_sd_image(backup: Path, destination: Path, *, overwrite: bool = False
     source_report = verify_manifest(backup, manifest)
     if not source_report.ok:
         raise SdImageError(backup, f"backup verification failed: {_summarize(source_report)}")
+    if ignored_root_dirs:
+        manifest = replace(manifest, entries={
+            name: entry for name, entry in manifest.entries.items()
+            if Path(name).parts[0].casefold() not in ignored_root_dirs
+        })
     if destination.exists() and not destination.is_dir():
         raise NotADirectoryError(f"restore destination is not a directory: {destination}")
     destination.mkdir(parents=True, exist_ok=True)
@@ -144,7 +154,12 @@ def restore_sd_image(backup: Path, destination: Path, *, overwrite: bool = False
     return WriteReport(tuple(copied), tuple(skipped), backup, True, ())
 
 
-def _verify_backup(backup_path: Path, destination: Path) -> tuple[bool, str]:
+def _verify_backup(
+    backup_path: Path, destination: Path, ignored_root_dirs: frozenset[str],
+) -> tuple[bool, str]:
+    if (backup_path.resolve().is_relative_to(destination.resolve())
+            or destination.resolve().is_relative_to(backup_path.resolve())):
+        return False, "backup and destination directories must be separate"
     manifest_path = backup_path / MANIFEST_FILENAME
     if not manifest_path.is_file():
         return False, f"no verified backup at {backup_path}: manifest missing"
@@ -156,10 +171,9 @@ def _verify_backup(backup_path: Path, destination: Path) -> tuple[bool, str]:
     if not report.ok:
         return False, f"backup contents differ from its manifest: {_summarize(report)}"
     if destination.is_dir():
-        for relative, entry in manifest.entries.items():
-            target = destination / relative
-            if not target.is_file() or _sha256(target) != entry.sha256:
-                return False, f"destination changed since backup: {relative}"
+        current = build_manifest(destination, ignored_root_dirs=ignored_root_dirs)
+        if manifest_digest(current) != manifest_digest(manifest):
+            return False, "destination changed since backup"
     elif manifest.entries:
         return False, f"destination {destination} is missing; cannot verify backup"
     return True, ""
@@ -194,6 +208,7 @@ def write_content_set(
     dry_run: bool = True,
     backup_path: Path | None = None,
     allow_unverified: bool = False,
+    ignored_root_dirs: frozenset[str] = frozenset(),
 ) -> WriteReport:
     """Copy staging content to a card; dry-run first, verify after, never delete.
 
@@ -220,7 +235,7 @@ def write_content_set(
                     "refusing to write: no verified backup supplied (run backup first)",
                 )
         else:
-            backup_ok, reason = _verify_backup(Path(backup_path), destination)
+            backup_ok, reason = _verify_backup(Path(backup_path), destination, ignored_root_dirs)
             if not backup_ok:
                 if dry_run:
                     issues.append(ValidationIssue(
@@ -229,6 +244,8 @@ def write_content_set(
                 else:
                     raise SdImageError(destination, f"refusing to write: {reason}")
     to_copy, skipped = _plan_writes(staging, manifest, destination)
+    if any(Path(name).parts[0].casefold() in ignored_root_dirs for name in to_copy):
+        raise SdImageError(destination, "cannot modify excluded system folders")
     reported_backup = Path(backup_path) if backup_path is not None else None
     if dry_run:
         return WriteReport(tuple(to_copy), tuple(skipped), reported_backup, backup_ok, tuple(issues))

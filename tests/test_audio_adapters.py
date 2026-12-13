@@ -472,3 +472,16 @@ def test_cli_catches_adapter_audio_engine_error(monkeypatch, capsys):
     monkeypatch.setattr(cli, "build_parser", lambda: _Parser())
     assert cli.main([]) == 1
     assert "Chyba:" in capsys.readouterr().err
+
+
+def test_piper_reuses_model_between_clips_in_one_export(tmp_path, monkeypatch):
+    from quincy_studio.audio.piper import PiperSynthesizer
+
+    fake = _fake_sherpa_module()
+    monkeypatch.setitem(sys.modules, "sherpa_onnx", fake)
+    synth = PiperSynthesizer(model_path=_piper_model_dir(tmp_path))
+    synth.synthesize("Jablko.")
+    config = fake.created_config
+    synth.synthesize("Banán.")
+    assert fake.created_config is config
+    assert fake.generated_text == "Banán."

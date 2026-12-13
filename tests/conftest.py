@@ -58,3 +58,10 @@ def synthetic_fixture_dir() -> Path:
     if not directory.is_dir():
         pytest.fail(f"synthetic fixture directory is missing: {directory}")
     return directory
+
+
+@pytest.fixture(autouse=True)
+def isolate_studio_data(request, monkeypatch):
+    """Keep recent files and SD backup paths private to each GUI test."""
+    if request.path.name.startswith("test_gui_") or request.path.name in {"test_android_install.py", "test_updates.py"}:
+        monkeypatch.setenv("XDG_DATA_HOME", str(request.getfixturevalue("tmp_path") / "studio-data"))

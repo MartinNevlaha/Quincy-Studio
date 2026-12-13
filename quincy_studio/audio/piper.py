@@ -2,8 +2,8 @@
 
 The voice bundle is provisioned once, explicitly, into
 ``models/piper/sk_SK-lili-medium`` (or a directory named by
-``QUINCY_PIPER_MODEL_DIR``). The preparation script pins the November 2026 Piper release. The
-bundled ``MODEL_CARD`` documents the CC0 Slovak dataset and Hi-Fi TTS base.
+``QUINCY_PIPER_MODEL_DIR``). ADR-011 pins the sherpa-onnx tarball and its
+SHA-256; the bundled ``MODEL_CARD`` declares the voice dataset licence CC0.
 This adapter never downloads anything at runtime.
 
 Generated audio is normalized from the engine's own sample rate (read from
@@ -52,6 +52,7 @@ class PiperSynthesizer:
     name = "piper"
 
     def __init__(self, model_path: Path | None = None) -> None:
+        self._tts = None
         self.model_path = (
             Path(model_path) if model_path is not None else default_piper_model_path()
         )
@@ -104,14 +105,14 @@ class PiperSynthesizer:
             raise AudioEngineError(
                 f"Piper model {PIPER_MODEL_ID} is incomplete at {self.model_path} "
                 f"(required: {required}); provision the pinned bundle once "
-                f"(scripts/prepare_piper.py) and set {_MODEL_DIR_ENV} if it lives outside "
+                f"(ADR-011) and set {_MODEL_DIR_ENV} if it lives outside "
                 f"{_VENDORED_MODEL_DIR} -- no automatic download is performed",
                 engine=self.name,
             )
-        backend = self._import_backend()
-        tts = self._build_tts(backend)
         try:
-            audio = tts.generate(text, sid=0, speed=1.0)
+            if self._tts is None:
+                self._tts = self._build_tts(self._import_backend())
+            audio = self._tts.generate(text, sid=0, speed=1.0)
         except AudioEngineError:
             raise
         except Exception as exc:

@@ -265,3 +265,44 @@ def test_manifest_dataclass_is_immutable_contract(staging: Path):
     manifest: Manifest = read_manifest(staging / "manifest.json")
     with pytest.raises(FrozenInstanceError):
         manifest.language = "en"  # type: ignore[misc]
+
+
+def test_backup_verifies_copy_against_source(tmp_path, tree, monkeypatch):
+    def corrupt_copy(source, target):
+        target.write_bytes(b"bad copy")
+
+    monkeypatch.setattr(shutil, "copy2", corrupt_copy)
+    backup = tmp_path / "backup"
+    with pytest.raises(SdImageError, match="verification"):
+        backup_sd_image(tree, backup)
+    assert not (backup / "manifest.json").exists()
+
+
+def test_backup_refuses_overlapping_trees(tree):
+    with pytest.raises(SdImageError):
+        backup_sd_image(tree, tree / "backup")
+    assert not (tree / "backup").exists()
+
+
+def test_write_content_set_refuses_unbacked_new_files(tmp_path, tree, staging):
+    backup = tmp_path / "backup"
+    backup_sd_image(tree, backup)
+    (tree / "new.txt").write_bytes(b"important")
+    with pytest.raises(SdImageError, match="changed since backup"):
+        write_content_set(_content_set(staging), tree, dry_run=False, backup_path=backup)
+
+
+def test_restore_full_backup_leaves_host_metadata_untouched(tree, tmp_path):
+    system = tree / "System Volume Information"
+    system.mkdir()
+    (system / "host").write_bytes(b"before")
+    backup = tmp_path / "backup"
+    backup_sd_image(tree, backup)
+    (system / "host").write_bytes(b"new")
+    (tree / "Version.txt").write_bytes(b"new")
+    result = restore_sd_image(
+        backup, tree, overwrite=True, ignored_root_dirs=frozenset({"system volume information"}),
+    )
+    assert result.manifest_ok
+    assert (system / "host").read_bytes() == b"new"
+    assert (tree / "Version.txt").read_bytes() == (backup / "Version.txt").read_bytes()

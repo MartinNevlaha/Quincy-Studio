@@ -12,35 +12,36 @@ V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inš
 
 ## Inštalácia
 
-Pri prvej inštalácii použite **Quincy Studio 0.9.6 Full**. Oba balíky obsahujú dotrénovaný QuincyVision na fotografie, model kreslenia a slovenský hlas Lili.
+V **Quincy Studio 0.9.7** sú na úvode aj v ponuke **Inštalácia** voľby **Nainštalovať slovenčinu** a **Nainštalovať Quincy Mobile**. Oba balíky obsahujú slovenskú sadu pre robota, podpísaný Quincy Mobile 0.3.2, modely na kreslenie a rozpoznávanie aj hlas Lili.
 
-- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.6/Quincy-Studio-0.9.6-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
-- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.6/Quincy-Studio-0.9.6-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
+- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.7/Quincy-Studio-0.9.7-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
+- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.7/Quincy-Studio-0.9.7-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
 
 Po úvodnom nastavení funguje rozpoznávanie, kreslenie a hlas aj bez internetu.
-[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.6) · [Spustenie zo zdrojov](QUINCYVISION.md)
+[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.7) · [Spustenie zo zdrojov](QUINCYVISION.md)
 
 ## Aktualizácie Studia
 
-V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 0.9.6](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.6)
+V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 0.9.7](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.7)
 
 ## Prvá lekcia pre robota
 
 1. Na úvodnej obrazovke Studia kliknite na **Vytvoriť lekciu**. Zadajte tému, napríklad **Ovocie**, a nastavte vek a trvanie.
 2. Kliknite na **Vytvoriť a uložiť lekciu…** a vyberte miesto v počítači. Pri bežnom exporte môžete pole **Pôvodná SD karta** nechať prázdne.
 3. Studio hneď otvorí náhľad kresieb a zvukov. V náhľade otvoríte aj **Pracovný list** s QR kartičkami a **Omaľovánky**. Na prenos do robota použite súbor `lekcia.quincy` z priečinka lekcie.
-4. Vložte SD kartu robota. Po jej pripojení v operačnom systéme ju Studio rozpozná podľa obsahu Quincy, skontroluje a uloží overenú zálohu do počítača. Cestu k zálohe zobrazí v časti **SD karta**.
+4. Vložte SD kartu robota. Po jej pripojení v operačnom systéme ju Studio rozpozná podľa obsahu Quincy, skontroluje a uloží overenú zálohu do počítača. V časti **Pamäťová karta** nájdete tlačidlá **Otvoriť zálohu** a **Pracovať na kópii…**.
 5. Kliknite na **Vybrať lekciu…**, otvorte exportovaný súbor `.quincy` a potvrďte zápis. Po hlásení o dokončení vysuňte kartu cez operačný systém. V robote potom môžete použiť príslušnú QR kartičku.
 
 Samostatné kartičky Studio exportuje do nového podpriečinka a otvorí ich v rovnakom náhľade. Každý zvuk si môžete prehrať zvlášť. Tlačidlom **Spustiť simuláciu** spustíte celý scenár s otázkami a odpoveďami. Na skúšanie zápisu použite náhradnú kartu s kópiou pôvodného obsahu.
 
 ## Inštalácia slovenčiny do robota
 
-Miestna zostava `0.9.0` obsahuje slovenskú aktualizáciu pre **kompatibilnú anglickú SD kartu Quincy s obsahom verzie `117`**. Aktualizuje systémové hlášky, výučbové lekcie a 26 úloh hláskovania. Sada obsahuje 588 zvukových klipov hlasu Lili.
+Miestna slovenská sada podporuje **kompatibilnú anglickú SD kartu Quincy s obsahom verzie `117`**. Aktualizuje systémové hlášky, výučbové lekcie a 26 úloh hláskovania. Obsahuje 588 zvukových klipov hlasu Lili.
 
-1. Vložte kartu a počkajte na kontrolu a overenú zálohu.
-2. V časti **SD karta** kliknite na **Nainštalovať slovenčinu**. Studio overí verziu a súbory na karte.
-3. Potvrďte zápis. Po dokončení bezpečne vysuňte kartu a vložte ju späť do robota.
+1. Otvorte **Pamäťová karta** a počkajte na dokončenie kontroly a zálohy. Pri práci s originálom odporúčame vybrať **Pracovať na kópii…**.
+2. Na úvode alebo na stránke pamäťovej karty kliknite na **Nainštalovať slovenčinu**. Studio overí verziu a obsah konkrétnej karty alebo kópie.
+3. V okne pred zápisom skontrolujte cieľ, počet pridaných a prepísaných súborov a cestu k zálohe. Ak skúšate inštaláciu v počítači, cieľ má byť **Priečinok**. Potvrďte iba zamýšľaný cieľ.
+4. Po úspešnom zápise na fyzickú kartu ju bezpečne vysuňte a vložte do robota. Zmeny v pracovnej kópii zostávajú v počítači.
 
 Aktualizácia zachováva rozloženie pôvodných QR kartičiek aj súbor `Version.txt`. Pri písmenách s diakritikou sa v úlohách používa pôvodná QR kartička základného písmena. Pri **Č** dieťa napríklad priloží kartičku **C** a slovenská kresba písmena obsahuje mäkčeň. Skúška prehrávania a QR kartičiek na fyzickom robote zostáva otvorená.
 
@@ -48,17 +49,21 @@ Aktualizácia zachováva rozloženie pôvodných QR kartičiek aj súbor `Versio
 
 Ak je v Linuxe pripojená jediná fyzická karta Quincy, Studio ju vyberie automaticky. Pripojený obraz karty sa v zozname zobrazí samostatne a môžete ho vybrať ručne. Výsledok kontroly obsahuje cestu ku karte aj k overenej zálohe.
 
+Pri vytváraní kópie môže Studio rozpoznať nesprávne vnorené priečinky kartičiek jablka a včely aj chýbajúcu zátvorku v programe ZOO. Opravu ponúkne len pre novú pracovnú kópiu. Po oprave vytvorí aj jej overenú zálohu.
+
 | Situácia | Čo urobiť |
 | --- | --- |
-| Karta sa v Studiu nezobrazila | Skontrolujte, či ju vidí správca súborov operačného systému. Studio automaticky rozpoznáva pripojené FAT zväzky so štruktúrou Quincy. Priečinok s vlastnou kópiou môžete vybrať v časti **Ručná správa karty**. |
+| Karta sa v Studiu nezobrazila | Skontrolujte, či ju vidí správca súborov operačného systému. Studio automaticky rozpoznáva pripojené FAT zväzky so štruktúrou Quincy. Vlastnú kópiu otvoríte cez **Pamäťová karta → Vybrať priečinok…**. |
 | Našlo sa viac kariet Quincy | Vyberte správnu kartu zo zoznamu a počkajte na jej zálohu. |
 | Karta je chránená proti zápisu | Studio ju môže skontrolovať a zálohovať. Pred zápisom odpojte kartu, uvoľnite ochranu proti zápisu na adaptéri a pripojte ju znova. |
-| Chcete sa vrátiť k obsahu zo zálohy | Otvorte **SD karta → Ručná správa karty → Obnoviť zo zálohy**. Vyberte cieľovú kartu a overenú zálohu. Obnova vráti súbory zo zálohy a ponechá súbory pridané neskôr. |
+| Chcete sa vrátiť k obsahu zo zálohy | Vyberte cieľovú kartu a overenú zálohu. Otvorte **Pamäťová karta → Ručná správa karty → Obnoviť zo zálohy**. Studio najskôr zálohuje aktuálny stav. Potom vráti súbory zo zvolenej zálohy a ponechá súbory pridané neskôr. |
 | Studio hlási, že slovenčina pre túto kartu nesedí | Skontrolujte vydanie obsahu. Sada je pripravená pre podporovanú anglickú kartu `117`. |
 
 Pri bežnom zápise Studio zobrazí plán zmien a pred potvrdením skontroluje zálohu. Ručná správa umožňuje samostatnú kontrolu karty, zálohovanie, skúšobný zápis a obnovu. Záloha obsahuje manifest s kontrolnými súčtami SHA-256.
 
 ## Quincy Mobile na Androide
+
+V Studiu kliknite na **Úvod → Nainštalovať Quincy Mobile**. Počítač a telefón pripojte k rovnakej miestnej sieti a kliknite na **Zobraziť QR kód**. Naskenujte ho telefónom a nechajte okno otvorené až do skončenia prenosu. Zdieľanie vypnete zatvorením okna. Na prenos káblom použite **Uložiť APK…**. Podporované sú zariadenia ARM64 s Androidom 8 alebo novším.
 
 V telefóne otvorte **[Stiahnuť Quincy Mobile pre Android](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-0.3.2/Quincy-Mobile-Android.apk)** a nainštalujte stiahnutý súbor. Ak ste na PC, naskenujte QR kód fotoaparátom telefónu. [Návod pre telefón a tablet](mobile/quincy_mobile/README.md#inštalácia-do-telefónu-alebo-tabletu)
 
@@ -83,6 +88,8 @@ Na presun lekcie do telefónu preneste súbor `.quincy` a otvorte ho v galérii 
 Zápis lekcie a slovenskej aktualizácie bol overený bez siete na Linuxe s obrazom FAT32 a vo Windows Qt pod Wine so simulovanou kartou. Androidový hlas prešiel skúškou v emulátore x86_64 v režime lietadlo. Správanie na fyzickom robote a automatická detekcia fyzickej čítačky na natívnom Windows zostávajú na samostatné overenie. [Hardvérový protokol](docs/hardware-validation.md)
 
 ## Spustenie zo zdrojov
+
+Pri spustení zo zdrojov uložte [sadu pre obsah verzie 117](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.7/Quincy-Slovak.quincy) do `models/sd-localization/Quincy-Slovak.quincy`. Pre miestne zdieľanie uložte [podpísanú APK](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-0.3.2/Quincy-Mobile-Android.apk) do `mobile/Quincy-Mobile-arm64.apk`. Plné inštalátory už obsahujú obidva súbory.
 
 Na spustenie zo zdrojov použite **Python 3.11 alebo novší**. Grafické rozhranie používa PySide6. Modely a licenčné podklady pre konkrétne binárne zostavy sa pripravujú podľa distribučnej príručky.
 
@@ -143,6 +150,6 @@ QR kód `!A<priečinok>` odkazuje na sedemznakový priečinok na karte, napríkl
 
 Quincy Studio a Quincy Mobile nadväzujú na otvorenú špecifikáciu projektu AnykeyNL/Quincy od Richarda Garsthagena a ďalších prispievateľov. Kód projektu je pod licenciou Apache-2.0. Čistý zdrojový export používa syntetické príklady a pôvodné SD karty ostávajú súkromným referenčným materiálom.
 
-Miestne binárne zostavy majú samostatné licenčné podklady pre modely a natívne knižnice. Verejné aktualizačné balíky využívajú natívne knižnice z už nainštalovaného Studia 0.9.0. Slovenská aktualizácia pôvodného obsahu je súčasťou súkromných testovacích balíkov.
+Verejná jazyková sada obsahuje nové nahrávky hlasu Lili, písmená Studia a údaje na kontrolu kompatibility. Pôvodné programy aj kresby robota zostávajú v počítači používateľa.
 
 [Licencia projektu](LICENSE) · [Licenčné oznámenia](THIRD_PARTY_NOTICES.md) · [Pôvodný projekt](https://github.com/AnykeyNL/Quincy)

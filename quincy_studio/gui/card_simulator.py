@@ -137,7 +137,7 @@ def _play_converted_pcm(parent, device, clip, finished, failed):
     return cancel
 
 
-def build_card_simulator():
+def build_card_simulator(*, on_transfer=None, on_edit=None):
     """Create the whole-card simulator; load data with `load_source(path, folder=None)`."""
     from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
     from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen
@@ -221,6 +221,11 @@ def build_card_simulator():
             font.setPointSize(font.pointSize() + 4)
             self._title.setFont(font)
             heading.addWidget(self._title, 1)
+            self._edit = control("Upraviť projekt", "previewEdit", lambda: on_edit(self._archive_path), heading)
+            self._transfer = control("Pripraviť na kartu", "previewTransfer",
+                                     lambda: on_transfer(self._archive_path), heading)
+            self._edit.hide()
+            self._transfer.hide()
             self._back = control("Späť k úpravám", "cardPreviewBack", self._go_back, heading)
             self._back.hide()
             layout.addLayout(heading)
@@ -360,6 +365,8 @@ def build_card_simulator():
             self._source = source
             self._source_path = source_path
             self._archive_path = archive_path
+            self._edit.setVisible(archive_path is not None and on_edit is not None)
+            self._transfer.setVisible(archive_path is not None and on_transfer is not None)
             self._title.setText(title or source.title or "Náhľad karty")
             self.set_export_return(None)
             if documents:
@@ -370,6 +377,8 @@ def build_card_simulator():
             self._cards.clear()
             for name in source.folders:
                 self._cards.addItem(name, name)
+            if folder is None and archive_path:
+                folder = next((name for name in source.folders if name.startswith("ls")), None)
             self._cards.setCurrentIndex(self._cards.findData(folder) if folder is not None else 0)
             self._cards.blockSignals(False)
             self._source_label.setText(str(path))
@@ -387,7 +396,19 @@ def build_card_simulator():
                 control(label, "cardPreviewDocument",
                         lambda _checked=False, path=document, title=label: self._open_document(path, title),
                         self._documents)
+            if self._archive_path is not None:
+                folder = self._archive_path.parent
+                title = "Priečinok s QR kódom" if (folder / "qr.svg").is_file() else "Otvoriť priečinok"
+                control(title, "previewFolder", self._open_folder, self._documents)
             self._documents.addStretch()
+
+        def _open_folder(self):
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+
+            folder = self._archive_path.parent
+            if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+                self._message("Priečinok sa nepodarilo otvoriť", str(folder))
 
         def _open_document(self, document, title):
             try:
@@ -403,6 +424,8 @@ def build_card_simulator():
             self.stop()
             self._source_stack.close()
             self._source = self._source_path = self._archive_path = None
+            self._edit.hide()
+            self._transfer.hide()
             self._cards.clear()
             self._title.setText("Náhľad karty")
             self.set_export_return(None)

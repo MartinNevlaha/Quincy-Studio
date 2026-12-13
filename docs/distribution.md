@@ -40,7 +40,7 @@ nájdete výber priečinka, kontrolu, zálohovanie a obnovu.
 3. Potvrďte zápis. Po skončení vysuňte kartu cez operačný systém
    a vložte ju späť do robota.
 
-Táto možnosť je dostupná v zostave s lokálnou slovenskou sadou.
+Od verzie 0.9.7 obsahujú oba plné inštalátory aj slovenskú sadu. Na prvú skúšku zvoľte **Pamäťová karta → Pracovať na kópii…**.
 Aktualizácia používa pôvodné kresby z vloženej karty a zachováva
 existujúce QR kartičky aj súbor `Version.txt`.
 
@@ -59,8 +59,7 @@ python3 -m quincy_studio.cli --help
 
 Testy s referenčnou SD kartou použijú súkromné kópie z
 `QUINCY_REFERENCE_SD_ROOTS` a pri ich absencii sa preskočia.
-Zdrojový export používa syntetické príklady. Lokalizácia celej továrenskej
-karty a jej preklady sa spravujú oddelene od Studio.
+Zdrojový export používa syntetické príklady. Pôvodné súbory továrenskej karty ostávajú u používateľa.
 
 ### Príprava nového hlasu
 
@@ -78,6 +77,23 @@ Skript overí váhy, konfiguráciu a pôvodnú modelovú kartu, doplní metadát
 sherpa-onnx a vytvorí mapu foném. `QUINCY_PIPER_MODEL_DIR` nastaví inú lokálnu
 cestu. Aplikácia počas behu používa pripravené súbory a zvuk prevádza na
 16 kHz PCM pre robot.
+
+### Plné balíky od verzie 0.9.7
+
+Skript `scripts/package_quincy_fresh.py` používa zoznam súborov v Gite. Pre plné vydanie zadajte aj `--android-apk` so súborom Quincy Mobile 0.3.2 z oficiálneho vydania projektu a `--slovak-sd-package` s verejnou sadou formátu 2. Balíky pri prvom nastavení stiahnu pripnuté knižnice.
+
+```bash
+python3 scripts/package_quincy_fresh.py linux output/Quincy-Studio-0.9.7-Full-amd64.deb \
+  --vision models/quincyvision/quincyvision-345.onnx \
+  --photo-vision models/quincyvision/quincyvision-photo.onnx \
+  --drawing models/quincydraw/quincy-draw.onnx --voice models/piper/sk_SK-lili-medium \
+  --android-apk mobile/Quincy-Mobile-arm64.apk \
+  --slovak-sd-package models/sd-localization/Quincy-Slovak.quincy
+```
+
+Pre Windows zvoľte `windows`, výstup s príponou `.exe` a `--python-setup setup-python.exe` zostavený z `quincy_studio/packaging/fresh/python_windows.go` pre Windows amd64. Potrebný je NSIS.
+
+Verejnú jazykovú sadu zostaví `scripts/package_studio_language.py` zo samostatných priečinkov so syntetickými zvukmi a novými kresbami písmen a z mapy slov. Z referenčnej karty prečíta názvy, programy a kontrolné súčty. Do sady zabalí iba dodané nové zvuky, písmená a metadáta. Pri inštalácii sa časti programu pre hláskovanie zostavia z overenej zálohy v počítači používateľa.
 
 ### Offline desktopový balík
 

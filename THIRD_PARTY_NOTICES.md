@@ -32,3 +32,9 @@ Licenčné texty sú v priečinku `LICENSES`. Desktop inštaluje oznámenia do
 Lokálne testovacie inštalátory nemajú pridelené povolenie na verejnú distribúciu.
 Pred zverejnením natívnych inštalátorov treba doložiť zodpovedajúce zdroje,
 konfigurácie a podmienky redistribúcie presných natívnych knižníc.
+
+## Verejné balíky Studio 0.9.7
+
+Balíky vytvorené cez `scripts/package_quincy_fresh.py` inštalujú potrebné knižnice z ich distribučných zdrojov pri prvom nastavení. Používajú slovenský hlas [Lili](LICENSES/piper-voice.txt). Sada pre obsah verzie 117 pridáva nové syntetické pokyny v slovenčine a písmená Studia. Kresby a programy dodané s robotom sa čítajú z miestnej zálohy používateľa.
+
+Pribalený [Quincy Mobile 0.3.2](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/quincy-mobile-0.3.2) je pôvodný podpísaný súbor APK pre ARM64. Oznámenia obsahuje aj samotná aplikácia. K dispozícii sú [zdroje natívnych komponentov](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-0.3.2/Quincy-Mobile-Native-Sources.tar) a [zdrojový kód verzie 0.3.2](https://github.com/MartinNevlaha/Quincy-Studio/tree/quincy-mobile-0.3.2/mobile/quincy_mobile).

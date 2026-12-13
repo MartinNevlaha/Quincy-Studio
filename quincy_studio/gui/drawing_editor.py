@@ -11,6 +11,7 @@ from quincy_studio.ai.dataset import decode_pmd_to_strokes
 from quincy_studio.ai.photo_vision import PHOTO_MODEL_NAME, OnnxPhotoClassifier
 from quincy_studio.authoring.knowledge import quickdraw_categories
 from quincy_studio.engine import OnnxDrawingClassifier, recognize_drawing
+from quincy_studio.gui.sd_volumes import require_local_export
 from quincy_studio.importers.vectorize import compile_robot_drawing, import_robot_drawing
 
 def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
@@ -223,6 +224,7 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
             filename, _ = QFileDialog.getSaveFileName(widget, "Uložiť kresbu", "kresba.pmd", "Quincy PMD (*.pmd)")
             if filename:
                 target = Path(filename)
+                require_local_export(target)
                 if not target.suffix:
                     target = target.with_suffix(".pmd")
                     with target.open("xb") as handle:

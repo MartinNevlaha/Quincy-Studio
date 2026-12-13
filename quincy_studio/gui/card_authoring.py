@@ -13,6 +13,7 @@ from quincy_studio.authoring.nlp import match_category
 from quincy_studio.authoring.quincydraw import GalleryModel
 from quincy_studio.engine import export_card
 from quincy_studio.gui.authoring_jobs import bind_authoring_job
+from quincy_studio.gui.sd_volumes import require_local_export
 
 
 def build_card_authoring(
@@ -32,7 +33,12 @@ def build_card_authoring(
     widget = QWidget()
     widget.setObjectName("cardAuthoring")
     form = QFormLayout(widget)
-    intro = QLabel("Vyberte, čo má Quincy nakresliť. Kartička sa uloží do nového podpriečinka.")
+    form.setVerticalSpacing(12)
+    form.setContentsMargins(22, 24, 22, 20)
+    heading = QLabel("Nová kartička")
+    heading.setProperty("studioHeading", True)
+    form.addRow(heading)
+    intro = QLabel("Zadajte motív a vyberte miesto v počítači. Studio uloží kartičku s hlasom aj QR kódy na vytlačenie.")
     intro.setWordWrap(True)
     form.addRow(intro)
     word = QLineEdit()
@@ -62,8 +68,10 @@ def build_card_authoring(
         form.addRow(label, row)
         return field
 
-    base = add_directory("Pôvodná SD karta", "cardBase")
     destination = add_directory("Kam uložiť kartičku", "cardDestination")
+    destination.setPlaceholderText("Vyberte priečinok v počítači")
+    base = add_directory("Pôvodná SD karta", "cardBase")
+    base.setPlaceholderText("Voliteľné, len na vytvorenie samostatného priečinka sd")
     live_flux = FluxDrawingModel.is_available(flux_path)
     local_drawing = drawing_model_path is not None and drawing_model_path.is_file()
     gallery = (gallery_path / "gallery").is_dir()
@@ -95,7 +103,8 @@ def build_card_authoring(
         if on_export is not None:
             match = match_category(name)
             title = match.category.name_sk if match is not None else name
-            on_export(widget, report.dest, report.folder, title=title)
+            package = report.dest / "karticka.quincy"
+            on_export(widget, package if package.exists() else report.dest, report.folder, title=title)
         return f"Karta {report.folder} bola vytvorená v {report.dest}."
 
     job = bind_authoring_job(widget, button, status, success=success)
@@ -103,13 +112,15 @@ def build_card_authoring(
     def export():
         name = word.text().strip()
         paths = [field.text().strip() for field in (base, destination)]
-        if not name or not all(paths):
-            status.setText("Zadajte objekt, vyberte pôvodnú SD kartu a priečinok na uloženie.")
+        if not name or not paths[1]:
+            status.setText("Zadajte motív a vyberte priečinok na uloženie.")
             return
-        base_card, parent = (Path(value).expanduser() for value in paths)
+        base_card = Path(paths[0]).expanduser() if paths[0] else None
+        parent = Path(paths[1]).expanduser()
         try:
+            require_local_export(parent, base_card=base_card)
             for path in (base_card, parent):
-                if not path.is_dir():
+                if path is not None and not path.is_dir():
                     raise NotADirectoryError(path)
         except (QuincyError, OSError, ImportError, ValueError) as exc:
             status.setText(f"Kartu sa nepodarilo vytvoriť. {exc}")

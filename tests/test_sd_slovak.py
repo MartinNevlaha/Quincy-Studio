@@ -62,3 +62,51 @@ def test_slovak_update_rejects_an_incompatible_or_modified_edition(
     with pytest.raises(ValueError, match=message):
         stage_slovak_update(package, backup, tmp_path / "staging")
     assert (card / relative).read_bytes() == replacement
+
+
+def test_studio_pack_rebuilds_quiz_locally_and_never_distributes_stock_programs(tmp_path, editions):
+    import json
+    from hashlib import sha256
+    from quincy_studio.packaging.quincy_pkg import pack
+    from quincy_studio.packaging.sd_slovak import localize_spelling
+
+    original = editions[0]
+    program = original / "base000/01.ias"
+    drawing = b"{[P:/Effects/PowerOnSound.snd][B:]}\r\n"
+    program.write_bytes(drawing + b"{[P:/base000/L00.snd]}\r\n{[C:a][a:/base000/L01.snd]}\r\n")
+    output = localize_spelling(program.read_bytes(), "base000", "Č")
+    assert output.startswith(drawing.replace(b"\r\n", b"\n") + b"{[P:/base000/K00.snd]}\n")
+    assert b"[C:c]" in output and b"/Effects/Tips/U10C.snd" in output and b"L00" not in output
+    source = tmp_path / "overlay"
+    (source / "base000").mkdir(parents=True)
+    (source / "Effects/Tips").mkdir(parents=True)
+    files = ("base000/K00.snd", "base000/K01.snd", "Effects/WS.snd", "Effects/Tips/U10C.snd")
+    for filename in files:
+        (source / filename).write_bytes(bytes((3, 0)))
+    from quincy_formats import PmdDrawing, PmdSegment, PmdPoint
+    from quincy_formats.pmd import write_pmd
+    write_pmd(source / "base000/K01.pmd", PmdDrawing(None, (PmdSegment((PmdPoint(60, 110),)),)))
+    description = {
+        "format": 2, "version": "117",
+        "basis": {k: sha256((original / k).read_bytes()).hexdigest()
+                  for k in ("base000/01.ias", "Effects/PowerOnSound.snd")},
+        "spelling": {"base000/01.ias": ["Č", sha256(output).hexdigest()]},
+        "changes": {k: [None] for k in (*files, "base000/K01.pmd")},
+    }
+    (source / "slovak-update.json").write_text(json.dumps(description))
+    package = pack(source, tmp_path / "studio.quincy", title="Hláskovanie")
+    with ZipFile(package) as archive:
+        assert all(not name.endswith(".ias") for name in archive.namelist())
+    backup_sd_image(original, tmp_path / "backup")
+    stage = tmp_path / "stage"
+    assert stage_slovak_update(package, tmp_path / "backup", stage).ok
+    assert (stage / "base000/01.ias").read_bytes() == output
+    assert (tmp_path / "backup/base000/01.ias").read_bytes() == program.read_bytes()
+    copytree(stage, original, dirs_exist_ok=True)
+    backup_sd_image(original, tmp_path / "after")
+    assert stage_slovak_update(package, tmp_path / "after", tmp_path / "repeat").ok
+    assert not (tmp_path / "repeat/base000/01.ias").exists()
+    program.write_bytes(b"custom program")
+    backup_sd_image(original, tmp_path / "custom")
+    with pytest.raises(ValueError, match="nezodpovedá"):
+        stage_slovak_update(package, tmp_path / "custom", tmp_path / "invalid")

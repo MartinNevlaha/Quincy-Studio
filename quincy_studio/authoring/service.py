@@ -22,12 +22,13 @@ Export safety (invariants, all tested):
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from shutil import rmtree
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import TemporaryDirectory
+from uuid import uuid4
 
-from quincy_formats.sdimage import backup_sd_image
+from quincy_formats import backup_sd_image, validate_content_set
+
 from quincy_studio.authoring.nlp import CategoryMatch
 from quincy_studio.authoring.projects import (
     NoDrawableVariantError,
@@ -36,8 +37,11 @@ from quincy_studio.authoring.projects import (
 )
 from quincy_studio.authoring.quincydraw import DrawingModel
 from quincy_studio.authoring.voice import synthesize_and_approve
-from quincy_studio.content.build import plan_audio_texts
-from quincy_studio.packaging.builder import build_complete_sd_image
+from quincy_studio.content.build import build_content, plan_audio_texts
+from quincy_studio.packaging.builder import ContentValidationError, build_complete_sd_image
+from quincy_studio.packaging.quincy_pkg import pack
+from quincy_studio.qr.payload import format_payload
+from quincy_studio.qr.render import render_card_sheet
 
 # Re-exported so callers keep one import path for the authoring exceptions.
 __all__ = [
@@ -133,29 +137,49 @@ def create_card(
 
 
 def export_card(
-    word: str,
-    *,
-    model: DrawingModel,
-    synth,
-    base_card: Path,
-    parent: Path,
-    variants: int = 4,
-    seed: int | None = None,
+    word: str, *, model: DrawingModel, synth, base_card: Path | None, parent: Path,
+    variants: int = 4, seed: int | None = None,
 ) -> ExportReport:
-    """Export a new standalone card folder under a user-selected directory."""
+    """Create an independent editable card and QR sheet in a fresh directory."""
     parent = Path(parent).resolve()
-    if parent.is_relative_to(Path(base_card).resolve()):
+    if base_card is not None and parent.is_relative_to(Path(base_card).resolve()):
         raise ValueError("Vyberte priečinok mimo pôvodnej SD karty.")
-
-    with TemporaryDirectory(prefix="quincy-card-backup-") as scratch:
-        dest = Path(mkdtemp(prefix="Quincy-card-", dir=parent))
-        try:
-            backup = Path(scratch) / "backup"
-            backup_sd_image(dest, backup)
-            return create_card(
-                word, model=model, synth=synth, base_card=base_card, dest=dest,
-                backup_path=backup, variants=variants, seed=seed,
-            )
-        except Exception:
-            rmtree(dest)
-            raise
+    folder = "q" + uuid4().hex[:6]
+    project = build_card_project(word, model=model, folder=folder, variants=variants, seed=seed)
+    # Keep both quiz responses in this card. A standalone upload must not
+    # depend on (or replace) shared speech in the robot's Effects folder.
+    lesson, = project.lesson_specs
+    quiz, = lesson.quizzes
+    step, = lesson.steps
+    lesson = replace(
+        lesson, prompt=None, drawing=step.drawing,
+        steps=(replace(step, prompt=f"{lesson.prompt} {step.prompt}"),),
+        quizzes=(replace(quiz, wrong_sk="Skús inú kartičku."),),
+    )
+    project = replace(project, lesson_specs=(lesson,))
+    destination = parent / f"Quincy-{folder}"
+    with TemporaryDirectory(prefix=".quincy-card-", dir=parent) as temp:
+        stage = Path(temp)
+        bundle = stage / "bundle"
+        bundle.mkdir()
+        approvals = approve_project_audio(project, synth)
+        content = build_content(project, approved_clips=approvals, staging_root=stage / "assets")
+        validation = validate_content_set(content)
+        if not validation.ok:
+            raise ContentValidationError(validation.issues)
+        pack(content.staging_root, bundle / "karticka.quincy", title=project.title_sk, projects=(project,))
+        render_card_sheet(
+            [format_payload("A", folder), format_payload("B", quiz.answer)],
+            labels=[project.title_sk.capitalize(), "Odpoveď"], out_path=bundle / "qr.svg",
+        )
+        if base_card is not None:
+            sd, backup = bundle / "sd", stage / "backup"
+            sd.mkdir()
+            backup_sd_image(sd, backup)
+            report = build_complete_sd_image(content, base_card, sd, dry_run=False, backup_path=backup)
+            if not report.manifest_ok:
+                raise ContentValidationError(report.issues)
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(destination)
+        bundle.rename(destination)
+    return ExportReport(True, folder, destination, f"/{folder}/01.ias", f"/{folder}/L0D0.pmd", len(approvals))
