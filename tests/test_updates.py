@@ -57,6 +57,18 @@ def test_rejects_mismatched_download_urls_invalid_tags_and_incomplete_uploads():
         find_update({"message": "API rate limit exceeded"}, "0.9.0", WINDOWS)
 
 
+@pytest.mark.parametrize(("legacy", "full"), [
+    (WINDOWS, "Quincy-Studio-0.9.2-Full-Setup-x64.exe"),
+    (LINUX, "Quincy-Studio-0.9.2-Full-amd64.deb"),
+])
+def test_prefers_the_full_installer_and_requires_the_release_version(legacy, full):
+    from quincy_studio.updates import find_update
+
+    records = [release("v0.9.3", full), release("v0.9.2", legacy, full)]
+    assert find_update(records, "0.9.1", legacy).url == f"{ROOT}/releases/download/v0.9.2/{full}"
+    assert find_update([release("v0.9.2", full)], "0.9.1", legacy).version == "0.9.2"
+
+
 def test_build_revision_is_compared_numerically():
     from quincy_studio.updates import find_update
 
@@ -80,7 +92,8 @@ def test_update_menu_offers_download_only_after_matching_release(app_settings, m
     from quincy_studio.gui.app import build_main_window
     from quincy_studio.gui import updates
 
-    response = json.dumps([release("v0.9.1", LINUX)]).encode()
+    full = "Quincy-Studio-0.9.1-Full-amd64.deb"
+    response = json.dumps([release("v0.9.1", LINUX, full)]).encode()
     calls = []
 
     class ReleasesHandler(BaseHTTPRequestHandler):
@@ -121,7 +134,7 @@ def test_update_menu_offers_download_only_after_matching_release(app_settings, m
             assert not button.isHidden()
             assert "0.9.1" in button.text()
             button.click()
-            assert opened == [f"{ROOT}/releases/download/v0.9.1/{LINUX}"]
+            assert opened == [f"{ROOT}/releases/download/v0.9.1/{full}"]
         else:
             assert button.isHidden()
             assert "nepodarilo overiť" in window.statusBar().currentMessage()

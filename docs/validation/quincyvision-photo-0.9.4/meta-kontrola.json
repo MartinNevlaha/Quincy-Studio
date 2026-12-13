@@ -1,0 +1,7 @@
+{
+  "public_camera_rows": 10000,
+  "exact_test_sha_overlap": 0,
+  "near_pairs_detected_before_fit": 2,
+  "tested_hash_max_distance": 3,
+  "test_entries_touched": 1
+}

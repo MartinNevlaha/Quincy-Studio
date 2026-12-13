@@ -1,0 +1,130 @@
+{
+  "selected": {
+    "calibration": {
+      "named": 43,
+      "top1": 37,
+      "correct_labels": 36,
+      "wrong_labels": 3,
+      "uncertain_named": 4,
+      "negative": 24,
+      "negative_withheld": 22
+    },
+    "threshold": 0.25,
+    "candidate": "final-balanced",
+    "portion": 0.25
+  },
+  "variants": [
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 33,
+        "correct_labels": 28,
+        "wrong_labels": 4,
+        "uncertain_named": 11,
+        "negative": 24,
+        "negative_withheld": 22
+      },
+      "threshold": 0.25,
+      "candidate": "final-balanced",
+      "portion": 1.0
+    },
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 35,
+        "correct_labels": 33,
+        "wrong_labels": 4,
+        "uncertain_named": 6,
+        "negative": 24,
+        "negative_withheld": 22
+      },
+      "threshold": 0.24,
+      "candidate": "final-balanced",
+      "portion": 0.75
+    },
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 37,
+        "correct_labels": 33,
+        "wrong_labels": 3,
+        "uncertain_named": 7,
+        "negative": 24,
+        "negative_withheld": 22
+      },
+      "threshold": 0.24,
+      "candidate": "final-balanced",
+      "portion": 0.5
+    },
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 37,
+        "correct_labels": 36,
+        "wrong_labels": 3,
+        "uncertain_named": 4,
+        "negative": 24,
+        "negative_withheld": 22
+      },
+      "threshold": 0.25,
+      "candidate": "final-balanced",
+      "portion": 0.25
+    },
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 36,
+        "correct_labels": 27,
+        "wrong_labels": 1,
+        "uncertain_named": 15,
+        "negative": 24,
+        "negative_withheld": 22
+      },
+      "threshold": 0.28,
+      "candidate": "final-sketch",
+      "portion": 1.0
+    },
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 38,
+        "correct_labels": 27,
+        "wrong_labels": 1,
+        "uncertain_named": 15,
+        "negative": 24,
+        "negative_withheld": 23
+      },
+      "threshold": 0.42,
+      "candidate": "final-sketch",
+      "portion": 0.75
+    },
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 37,
+        "correct_labels": 35,
+        "wrong_labels": 2,
+        "uncertain_named": 6,
+        "negative": 24,
+        "negative_withheld": 22
+      },
+      "threshold": 0.29,
+      "candidate": "final-sketch",
+      "portion": 0.5
+    },
+    {
+      "calibration": {
+        "named": 43,
+        "top1": 36,
+        "correct_labels": 34,
+        "wrong_labels": 3,
+        "uncertain_named": 6,
+        "negative": 24,
+        "negative_withheld": 22
+      },
+      "threshold": 0.28,
+      "candidate": "final-sketch",
+      "portion": 0.25
+    }
+  ]
+}

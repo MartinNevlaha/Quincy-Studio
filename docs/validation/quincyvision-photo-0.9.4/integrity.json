@@ -1,0 +1,85 @@
+{
+  "frozen_manifest_sha256": "464f413e95069c0b390887918cd01ab95b3cda885a2a79c2180025f2f2e13d37",
+  "photos": 136,
+  "kinds": {
+    "named": 98,
+    "out_of_domain": 8,
+    "blank": 12,
+    "ambiguous": 18
+  },
+  "camera_evidence": {
+    "metadata": 104,
+    "visual": 32
+  },
+  "authors": 110,
+  "named_keys": 35,
+  "bytes": 5278205,
+  "cross_source": {
+    "Wikimedia pilot": {
+      "listed": 36,
+      "image_bytes_checked": 36,
+      "minimum_perceptual_distance": 9,
+      "overlaps": []
+    },
+    "Flickr development set": {
+      "listed": 32,
+      "image_bytes_checked": 32,
+      "minimum_perceptual_distance": 10,
+      "overlaps": []
+    },
+    "Flickr training A": {
+      "listed": 12,
+      "image_bytes_checked": 12,
+      "minimum_perceptual_distance": 12,
+      "overlaps": []
+    },
+    "Flickr training B": {
+      "listed": 15,
+      "image_bytes_checked": 15,
+      "minimum_perceptual_distance": 15,
+      "overlaps": []
+    },
+    "Previous Flickr holdout": {
+      "listed": 35,
+      "image_bytes_checked": 35,
+      "minimum_perceptual_distance": 7,
+      "overlaps": []
+    },
+    "Flickr training C": {
+      "listed": 26,
+      "image_bytes_checked": 26,
+      "minimum_perceptual_distance": 13,
+      "overlaps": []
+    },
+    "Reviewed Commons photos": {
+      "listed": 141,
+      "image_bytes_checked": 141,
+      "minimum_perceptual_distance": 7,
+      "overlaps": []
+    },
+    "Reviewed Meta photos": {
+      "listed": 160,
+      "image_bytes_checked": 160,
+      "minimum_perceptual_distance": 6,
+      "overlaps": []
+    },
+    "Museum photos": {
+      "listed": 5,
+      "image_bytes_checked": 5,
+      "minimum_perceptual_distance": 14,
+      "overlaps": []
+    },
+    "CGHD rejection examples": {
+      "listed": 27,
+      "image_bytes_checked": 27,
+      "minimum_perceptual_distance": 9,
+      "overlaps": []
+    },
+    "Final supervised training set": {
+      "listed": 575,
+      "image_bytes_checked": 575,
+      "minimum_perceptual_distance": 6,
+      "overlaps": []
+    }
+  }
+}

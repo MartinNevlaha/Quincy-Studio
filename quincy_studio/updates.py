@@ -18,6 +18,10 @@ ASSETS = {
     "win32": "Quincy-Studio-Offline-Setup-x64.exe",
     "linux": "Quincy-Studio-Offline-amd64.deb",
 }
+_FULL_ASSETS = {
+    ASSETS["win32"]: "Quincy-Studio-{version}-Full-Setup-x64.exe",
+    ASSETS["linux"]: "Quincy-Studio-{version}-Full-amd64.deb",
+}
 _VERSION = re.compile(
     r"(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(?:\.(0|[1-9][0-9]{0,8}))?(?:-([1-9][0-9]{0,8}))?"
 )
@@ -77,11 +81,14 @@ def find_update(records: object, current_version: str, asset_name: str) -> Studi
         candidate = _version_key(number)
         if candidate is None or candidate <= current_key:
             continue
-        url = f"https://github.com/{_GITHUB_REPO}/releases/download/{tag}/{asset_name}"
-        if any(isinstance(asset, dict) and asset.get("name") == asset_name
-               and asset.get("state") == "uploaded"
-               and type(asset.get("size")) is int and asset["size"] > 0
-               and asset.get("browser_download_url") == url for asset in assets):
-            newest = StudioUpdate(number, url)
-            current_key = candidate
+        full = _FULL_ASSETS[asset_name].format(version=number)
+        for name in (full, asset_name):
+            url = f"https://github.com/{_GITHUB_REPO}/releases/download/{tag}/{name}"
+            if any(isinstance(asset, dict) and asset.get("name") == name
+                   and asset.get("state") == "uploaded"
+                   and type(asset.get("size")) is int and asset["size"] > 0
+                   and asset.get("browser_download_url") == url for asset in assets):
+                newest = StudioUpdate(number, url)
+                current_key = candidate
+                break
     return newest

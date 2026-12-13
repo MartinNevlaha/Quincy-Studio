@@ -1,0 +1,29 @@
+QuincyVision photo recognition for Quincy Studio 0.9.4
+
+Photo model SHA-256:
+9fed9963b604b7f76364218c330ed4cd320ea78dd94aa77227d878aa28822f78
+
+Google SigLIP 2 Base Patch16 224 image encoder, Apache-2.0:
+https://huggingface.co/google/siglip2-base-patch16-224/tree/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2
+See Apache-2.0.txt. Quincy adds trained recognition and abstention heads,
+retains the pretrained image encoder, and compresses matrix weights in ONNX.
+
+Photographed paper drawings from the Amateur Drawings Dataset by Meta and
+Harrison Jesse Smith, Qingyuan Zheng, Yifei Li, Somya Jain and Jessica K. Hodgins.
+The dataset is released under the MIT license. See meta-amateur-drawings-MIT.txt.
+https://github.com/facebookresearch/AnimatedDrawings#amateur-drawings-dataset
+https://doi.org/10.1145/3592788
+
+Photo-level licenses and credits for additional training sources are listed in
+docs/validation/quincyvision-photo-train-attribution.json. It includes photos
+from Wikimedia Commons, Flickr, Open Images, museum collections and CGHD.
+Individual licenses apply to the source photographs. Training used resizing,
+orientation correction, JPEG conversion and image augmentations as applicable.
+
+Supplementary simulated views use Quick, Draw! by Google, CC BY 4.0:
+https://github.com/googlecreativelab/quickdraw-dataset
+https://creativecommons.org/licenses/by/4.0/
+Quick, Draw! sketches were sampled, rasterized and rendered on paper backgrounds.
+
+The release assets contain the trained weights and provenance records. The
+Amateur Drawings, training photo collections and tests retain their source terms.

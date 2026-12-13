@@ -12,25 +12,17 @@ V úplných offline balíkoch sú hlas aj modely uložené v aplikácii. Po inš
 
 ## Inštalácia
 
-Pri prvej inštalácii použite **Quincy Studio 0.9.1 Full**. Oba balíky už
-obsahujú nový QuincyVision, model kreslenia a slovenský hlas Lili.
+Pri prvej inštalácii použite **Quincy Studio 0.9.4 Full**. Oba balíky obsahujú dotrénovaný QuincyVision na fotografie, model kreslenia a slovenský hlas Lili.
 
-- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.1/Quincy-Studio-0.9.1-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
-- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.1/Quincy-Studio-0.9.1-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
+- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.4/Quincy-Studio-0.9.4-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
+- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v0.9.4/Quincy-Studio-0.9.4-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
 
 Po úvodnom nastavení funguje rozpoznávanie, kreslenie a hlas aj bez internetu.
-[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.1) · [Spustenie zo zdrojového ZIP-u](QUINCYVISION.md)
+[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.4) · [Spustenie zo zdrojov](QUINCYVISION.md)
 
 ## Aktualizácie Studia
 
-**Verzia 0.9.1** je aktualizácia pre už nainštalované Quincy Studio **0.9.0** na
-Windows x64 alebo Linuxe amd64. Obsahuje nový desktopový model QuincyVision aj
-opravu vykresľovania pôvodných PMD. [Aktualizácia v0.9.1](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.1)
-
-V Studiu 0.9.0 zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte
-na automatickú kontrolu pri spustení. Studio ponúkne **Stiahnuť verziu 0.9.1**.
-Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB
-v Linuxe. Model bude dostupný v editore tlačidlom **Rozpoznať motív**.
+V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 0.9.4](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.4)
 
 ## Prvá lekcia pre robota
 
@@ -82,6 +74,7 @@ Na presun lekcie do telefónu preneste súbor `.quincy` a otvorte ho v galérii 
 ## Lokálne modely a overenie
 
 - **QuincyVision v1 pre desktop** spracúva sivý vstup 64 × 64 a rozlišuje 345 kategórií. Prvý odhad bol správny pri **83,68 %** z 56 156 odložených kresieb QuickDraw. Po oprave vykresľovania Studio správne rozpoznalo **12 z 19** motívov z pôvodnej anglickej SD karty.
+- **QuincyVision pre fotografie** sa dotrénoval na 10 268 reálnych snímkach. V nezávislej skúške desktop zobrazil správny názov pri **82 z 98 odfotených kresieb (83,7 %)**. [Výsledky, rozdelenie dát a neistota](docs/validation/quincyvision-photo-0.9.4/VYSLEDKY.md)
 - **QuincyVision pre Android** používa samostatnú ilustrátorskú verziu s rozlíšením 32 × 32 vo formáte INT8 pre LiteRT. **KInIT Whisper Tiny SK** prepisuje slovenskú reč priamo v zariadení.
 - **Piper Lili** vytvára slovenský hlas lokálne. Studio ho pre robota ukladá ako mono PCM s frekvenciou 16 kHz.
 

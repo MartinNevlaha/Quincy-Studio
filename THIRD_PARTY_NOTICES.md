@@ -22,6 +22,7 @@ Licenčné texty sú v priečinku `LICENSES`. Desktop inštaluje oznámenia do
 | PyInstaller a NSIS | PyInstaller GPL s výnimkou pre generované aplikácie. NSIS používa zlib a ďalšie licencie podľa komponentu. [PyInstaller](https://pyinstaller.org/en/stable/license.html), [NSIS](https://nsis.sourceforge.io/License) |
 | Microsoft Visual C++ Runtime (Windows) | Redist DLL sú súčasťou lokálnej zostavy. Zodpovedajúce oprávnenie na redistribúciu koncovým používateľom treba overiť. [Podmienky Microsoftu](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files) |
 | QuincyVision 64 × 64 | Google Quick, Draw! CC BY 4.0, generované ilustrácie FLUX, Openclipart CC0 a inicializácia TorchVision ResNet-18 ImageNet-1K V1 ([BSD-3-Clause](LICENSES/torchvision-BSD-3-Clause.txt)). [Pôvod a úpravy](LICENSES/quincyvision-training-data.txt) |
+| QuincyVision pre fotografie 224 × 224 | Google SigLIP 2 Base Apache-2.0, Meta Amateur Drawings MIT, doplnkové fotografie s pôvodnými licenciami a Quick, Draw! CC BY 4.0. [Pôvod váh, atribúcia a úpravy](LICENSES/quincyvision-photo.txt) |
 | QuincyDraw | Google Quick, Draw! CC BY 4.0 a ilustrácie generované FLUX. [Pôvod a úpravy](LICENSES/quincydraw-training-data.txt) |
 | QuincyVision Mobile 32 × 32 | Samostatný INT8 model. Testy zahŕňali obrázky od OpenMoji a generované ilustrácie. [Atribúcia testovacích dát](LICENSES/quincyvision-mobile.txt) |
 | Android Whisper | KInIT Whisper Tiny SK Apache-2.0. Konverzia na GGML a kvantizácia Q5_1 cez whisper.cpp (MIT). [Pôvod a úpravy](LICENSES/speech-model.txt) |

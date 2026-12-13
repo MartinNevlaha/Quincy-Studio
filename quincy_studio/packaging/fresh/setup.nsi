@@ -3,9 +3,10 @@ SetCompressor /SOLID zlib
 RequestExecutionLevel user
 !include MUI2.nsh
 
-Name "Quincy Studio 0.9.1"
+Name "Quincy Studio ${VERSION}"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\Quincy Studio"
+InstallDirRegKey HKCU "Software\Quincy Studio" "InstallDir"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -35,7 +36,7 @@ Section "Quincy Studio"
     CreateShortcut "$SMPROGRAMS\Quincy Studio.lnk" "$INSTDIR\python-3.13.17\pythonw.exe" '-I "$INSTDIR\app\quincy_studio\packaging\fresh\bootstrap.py"'
     WriteRegStr HKCU "Software\Quincy Studio" "InstallDir" "$INSTDIR"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QuincyStudio" "DisplayName" "Quincy Studio"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QuincyStudio" "DisplayVersion" "0.9.1"
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QuincyStudio" "DisplayVersion" "${VERSION}"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\QuincyStudio" "UninstallString" '$\"$INSTDIR\Odinštalovať Studio.exe$\"'
     Goto done
 

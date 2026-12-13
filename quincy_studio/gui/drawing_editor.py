@@ -8,6 +8,7 @@ from quincy_formats import PmdDrawing, PmdPoint, PmdSegment, QuincyError
 from quincy_formats.kinematics import coord_to_angles_lut
 from quincy_formats.pmd import serialize_pmd, write_pmd
 from quincy_studio.ai.dataset import decode_pmd_to_strokes
+from quincy_studio.ai.photo_vision import PHOTO_MODEL_NAME, OnnxPhotoClassifier
 from quincy_studio.authoring.knowledge import quickdraw_categories
 from quincy_studio.engine import OnnxDrawingClassifier, recognize_drawing
 from quincy_studio.importers.vectorize import compile_robot_drawing, import_robot_drawing
@@ -39,6 +40,11 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
     sources.addWidget(mode)
     sources.addWidget(QLabel("Kontrast"))
     sources.addWidget(contrast)
+    recognize_photo = QPushButton("Rozpoznať fotku…", objectName="recognizePhoto")
+    photo_path = vision_path.with_name(PHOTO_MODEL_NAME) if vision_path is not None else None
+    photo_available = photo_path is not None and photo_path.is_file()
+    recognize_photo.setVisible(photo_available)
+    sources.addWidget(recognize_photo)
     layout.addLayout(sources)
 
     body = QHBoxLayout()
@@ -77,7 +83,7 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
     recognition = QPushButton("Rozpoznať motív")
     recognition.setObjectName("recognizeDrawing")
     vision_available = vision_path is not None and vision_path.is_file()
-    recognition.setVisible(vision_available)
+    recognition.setVisible(vision_available or photo_available)
     actions.addWidget(recognition)
     actions.addWidget(simulate)
     actions.addWidget(save)
@@ -91,6 +97,8 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
     layout.addWidget(status)
     paths = []
     classifier = None
+    photo_classifier = None
+    source_photo = None
     project_edit = None
 
     def redraw():
@@ -131,10 +139,11 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
         for action in (remove, simulate, save):
             action.setEnabled(bool(paths))
         apply_project.setEnabled(bool(paths))
-        recognition.setEnabled(bool(paths) and vision_available)
+        recognition.setEnabled(bool(paths) and (vision_available or photo_available and source_photo is not None))
         status.setText(f"{len(paths)} ťahov, {sum(map(len, paths))} bodov" if paths else "Vyberte obrázok na import.")
 
     def point_changed(row, column):
+        nonlocal source_photo
         index = strokes.currentIndex()
         path = paths[index]
         point = list(path[row])
@@ -148,31 +157,44 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
             return
         point[column] = new_value
         path[row] = tuple(point)
+        source_photo = None
+        recognition.setEnabled(vision_available)
         redraw()
 
     def choose_image():
+        nonlocal source_photo
         filename, _ = QFileDialog.getOpenFileName(widget, "Import kresby", "", "Obrázky (*.svg *.png *.jpg *.jpeg)")
         if not filename:
             return
+        subject_outline = mode.currentData()
         try:
-            new_paths = import_robot_drawing(filename, subject_outline=mode.currentData(), contrast=contrast.value())
+            new_paths = import_robot_drawing(filename, subject_outline=subject_outline, contrast=contrast.value())
         except (ValueError, OSError, ImportError) as exc:
             status.setText(f"Obrázok sa nepodarilo spracovať. {exc}")
             return
         paths[:] = new_paths
+        is_paper_image = not subject_outline and Path(filename).suffix.casefold() != ".svg"
+        source_photo = Path(filename) if is_paper_image else None
         refresh()
 
     def delete_stroke():
+        nonlocal source_photo
         index = strokes.currentIndex()
         paths.pop(index)
+        source_photo = None
         refresh(index)
 
-    def recognize():
-        nonlocal classifier
+    def recognize(photo=None):
+        nonlocal classifier, photo_classifier
         try:
-            if classifier is None:
-                classifier = OnnxDrawingClassifier(vision_path)
-            result = recognize_drawing(classifier, paths)
+            if photo_available and (photo is not None or source_photo is not None):
+                if photo_classifier is None:
+                    photo_classifier = OnnxPhotoClassifier(photo_path)
+                result = photo_classifier.recognize(photo if photo is not None else source_photo)
+            else:
+                if classifier is None:
+                    classifier = OnnxDrawingClassifier(vision_path)
+                result = recognize_drawing(classifier, paths)
         except (ValueError, ImportError, OSError) as exc:
             status.setText(f"Rozpoznávanie sa nepodarilo. {exc}")
             return
@@ -181,6 +203,12 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
         else:
             label = next((category.name_sk for category in quickdraw_categories() if category.key == result.label), result.label)
             status.setText(f"Odhad motívu: {label} (istota {result.confidence * 100:.0f} %).")
+
+    def choose_photo():
+        filename, _ = QFileDialog.getOpenFileName(widget, "Rozpoznať fotografiu kresby", "",
+                                                 "Fotografie (*.png *.jpg *.jpeg *.webp)")
+        if filename:
+            recognize(Path(filename))
 
     def export(*, preview):
         try:
@@ -214,7 +242,7 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
         leave_project.hide()
 
     def load_project_drawing(drawing, callback):
-        nonlocal project_edit
+        nonlocal project_edit, source_photo
         pmd = PmdDrawing(None, (drawing,)) if isinstance(drawing, PmdSegment) else drawing
         try:
             imported_paths = decode_pmd_to_strokes(pmd)
@@ -222,6 +250,7 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
             status.setText(f"Kresba obsahuje uhly, ktoré sa nedajú zobraziť. {exc}")
             return
         paths[:] = imported_paths
+        source_photo = None
         originals = {
             id(path): (path, tuple(path), segment)
             for path, segment in zip(paths, (line for line in pmd.segments if line.points), strict=True)
@@ -286,7 +315,8 @@ def build_drawing_editor(*, on_simulate=None, vision_path: Path | None = None):
     points.cellChanged.connect(point_changed)
     import_button.clicked.connect(choose_image)
     remove.clicked.connect(delete_stroke)
-    recognition.clicked.connect(recognize)
+    recognition.clicked.connect(lambda: recognize())
+    recognize_photo.clicked.connect(choose_photo)
     simulate.clicked.connect(lambda: export(preview=True))
     save.clicked.connect(lambda: export(preview=False))
     apply_project.clicked.connect(apply_to_project)

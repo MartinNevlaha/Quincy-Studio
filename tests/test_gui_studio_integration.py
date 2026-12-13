@@ -109,3 +109,51 @@ def test_main_window_validation_selects_report_for_actual_sd_contents(app, tmp_p
         assert str(root) in report and "1 chýb" in report
     finally:
         window.close()
+
+
+def test_drawing_editor_reads_the_original_photo_without_tracing(app, tmp_path, monkeypatch):
+    from quincy_studio.ai.vision import Recognition
+    from quincy_studio.gui import drawing_editor
+
+    model_path = tmp_path / "quincyvision-345.onnx"
+    model_path.touch()
+    photo_model = tmp_path / "quincyvision-photo.onnx"
+    photo_model.touch()
+    image = tmp_path / "paper.jpg"
+    seen = []
+
+    class PhotoModel:
+        def __init__(self, path):
+            assert path == photo_model
+
+        def recognize(self, path):
+            seen.append(path)
+            return Recognition("cat", .9, .1, False)
+
+    monkeypatch.setattr(drawing_editor, "OnnxPhotoClassifier", PhotoModel)
+    monkeypatch.setattr(drawing_editor, "OnnxDrawingClassifier", lambda path: path)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_args, **_kw: (str(image), ""))
+
+    def reject_motor_import(*_args, **_kw):
+        pytest.fail("Photograph recognition must not depend on motor-path tracing")
+
+    monkeypatch.setattr(drawing_editor, "import_robot_drawing", reject_motor_import)
+    widget = build_drawing_editor(vision_path=model_path)
+    try:
+        widget.findChild(QPushButton, "recognizePhoto").click()
+        assert seen == [image]
+        assert "mačka" in widget.findChild(QLabel, "drawingStatus").text()
+
+        def recognize_pmd(classifier, paths):
+            assert classifier == model_path
+            assert paths
+            return Recognition("dog", .9, .1, False)
+
+        monkeypatch.setattr(drawing_editor, "recognize_drawing", recognize_pmd)
+        segment = PmdSegment((PmdPoint(60, 120), PmdPoint(61, 121)))
+        widget.load_project_drawing(PmdDrawing(None, (segment,)), lambda _drawing: None)
+        widget.findChild(QPushButton, "recognizeDrawing").click()
+        assert seen == [image]
+        assert "pes" in widget.findChild(QLabel, "drawingStatus").text()
+    finally:
+        widget.close()

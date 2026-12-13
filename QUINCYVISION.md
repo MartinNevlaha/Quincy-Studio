@@ -17,6 +17,10 @@ V editore vložte kresbu z projektu alebo importujte obrázok a stlačte **Rozpo
 
 ## Výsledky
 
+Model pre fotografované kresby je súčasťou plných inštalátorov vo vydaní 0.9.4. V editore ho spustíte cez **Rozpoznať fotku…**. Pri spustení zo zdrojov vložte samostatný súbor `quincyvision-photo.onnx` do `models/quincyvision/`. [Vydanie a model](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v0.9.4)
+
+Na nezávislom teste fotografií zobrazil správny názov pri 82 z 98 kresieb. Prípady neistoty, pôvod snímok a porovnanie s predchádzajúcim modelom uvádza testovací protokol. [Výsledky fotografií](docs/validation/quincyvision-photo-0.9.4/VYSLEDKY.md) · [Licencie a pôvod fotografického modelu](LICENSES/quincyvision-photo.txt)
+
 Na 56 156 odložených kresbách QuickDraw bola prvá odpoveď modelu správna v 83,68 % prípadov. Na 19 motívoch z anglickej SD karty sa po oprave vykreslenia správne zobrazilo 12 názvov. Pri dvoch kresbách Studio zobrazilo chybný názov a pri piatich sa zdržalo odpovede.
 
 [Pôvod a atribúcia modelu](LICENSES/quincyvision-training-data.txt) · [Licencia východiskových váh](LICENSES/torchvision-BSD-3-Clause.txt)
