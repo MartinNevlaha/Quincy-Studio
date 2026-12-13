@@ -4,6 +4,27 @@ from urllib.request import ProxyHandler, Request, build_opener
 import pytest
 
 
+def test_official_and_test_apks_remain_separate(tmp_path, monkeypatch):
+    from hashlib import sha256
+
+    from quincy_studio import android_install
+
+    test_apk = tmp_path / android_install.APK_NAME
+    release = tmp_path / "Quincy-Mobile-Android.apk"
+    monkeypatch.setattr(android_install, "TEST_APK_SHA256", sha256(b"test").hexdigest())
+    monkeypatch.setattr(android_install, "APK_SHA256", sha256(b"release").hexdigest())
+    assert android_install.android_builds(test_apk) == []
+    test_apk.write_bytes(b"test")
+    release.write_bytes(b"wrong file")
+    assert [b[1] for b in android_install.android_builds(test_apk)] == [test_apk]
+    release.write_bytes(b"release")
+    builds = android_install.android_builds(test_apk)
+    assert [b[1] for b in builds] == [release, test_apk]
+    assert "0.3.3" in builds[0][2]
+    assert "0.3.3-test" in builds[1][2]
+    assert android_install.android_builds(release) == [builds[0]]
+
+
 def test_share_serves_only_the_apk_and_stops_on_close(tmp_path):
     from quincy_studio.android_install import share_android_apk
 

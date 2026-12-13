@@ -6,7 +6,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from shutil import copy2
 
-from quincy_studio.android_install import APK_NAME, share_android_apk
+from quincy_studio.android_install import android_builds, share_android_apk
 from quincy_studio.qr.render import qr_matrix
 from quincy_studio.gui.sd_volumes import require_local_export
 
@@ -62,8 +62,17 @@ def build_android_install_dialog(apk: Path, parent=None):
     dialog.setWindowTitle("Quincy Mobile pre Android")
     dialog.setMinimumWidth(420)
     layout = QVBoxLayout(dialog)
+    builds = android_builds(apk)
+    versions = QComboBox(objectName="androidBuild")
+    versions.setAccessibleName("Verzia aplikácie pre Android")
+    for label, path, filename in builds:
+        versions.addItem(label)
+    if len(builds) > 1:
+        layout.addWidget(versions)
+    elif builds:
+        layout.addWidget(QLabel(builds[0][0]))
     instructions = QLabel(
-        "Quincy Mobile · Android 8 alebo novší · ARM64.\n\n"
+        "Android 8 alebo novší · ARM64.\n\n"
         "Pripojte telefón k rovnakej miestnej sieti ako počítač. "
         "Naskenujte QR kód, otvorte stiahnutú APK a potvrďte inštaláciu v Androide. "
         "Počas sťahovania nechajte toto okno otvorené."
@@ -71,9 +80,17 @@ def build_android_install_dialog(apk: Path, parent=None):
     instructions.setWordWrap(True)
     layout.addWidget(instructions)
 
+    notice = QLabel(
+        "Verejné a testovacie verzie majú odlišný podpis. "
+        "Aplikáciu aktualizujte iba verziou s rovnakým podpisom. "
+        "Odinštalovaním by ste mohli stratiť postup v hrách aj galériu."
+    )
+    notice.setWordWrap(True)
+    layout.addWidget(notice)
+
     online = QLabel(
         '<a href="https://github.com/MartinNevlaha/Quincy-Studio/releases/download/'
-        'quincy-mobile-0.3.2/Quincy-Mobile-Android.apk">Stiahnuť Quincy Mobile 0.3.2 z GitHubu</a>'
+        'quincy-mobile-0.3.3/Quincy-Mobile-Android.apk">Stiahnuť Quincy Mobile 0.3.3 z GitHubu</a>'
     )
     online.setOpenExternalLinks(True)
     layout.addWidget(online)
@@ -107,9 +124,9 @@ def build_android_install_dialog(apk: Path, parent=None):
     share.setObjectName("androidShare")
     save = buttons.addButton("Uložiť APK…", QDialogButtonBox.ButtonRole.ActionRole)
     save.setObjectName("androidSave")
-    share.setEnabled(networks.count() > 0 and apk.is_file())
-    save.setEnabled(apk.is_file())
-    if not apk.is_file():
+    share.setEnabled(networks.count() > 0 and bool(builds))
+    save.setEnabled(bool(builds))
+    if not builds:
         status.setText("V tejto inštalácii chýba lokálny súbor APK. Použite odkaz na GitHub.")
     elif not networks.count():
         status.setText("Počítač nemá dostupné pripojenie IPv4. APK môžete uložiť do súboru.")
@@ -130,11 +147,13 @@ def build_android_install_dialog(apk: Path, parent=None):
             qr.hide()
             url.hide()
             networks.setEnabled(True)
+            versions.setEnabled(True)
             share.setText("Zobraziť QR kód")
             show_status()
             return
         try:
-            address = sharing.enter_context(share_android_apk(apk, networks.currentData()))
+            selected = builds[versions.currentIndex()][1]
+            address = sharing.enter_context(share_android_apk(selected, networks.currentData()))
             qr.setPixmap(_qr_pixmap(address))
         except (OSError, ValueError, ImportError) as error:
             sharing.close()
@@ -144,11 +163,13 @@ def build_android_install_dialog(apk: Path, parent=None):
         qr.show()
         url.show()
         networks.setEnabled(False)
+        versions.setEnabled(False)
         share.setText("Ukončiť zdieľanie")
         show_status()
 
     def save_apk():
-        filename, _ = QFileDialog.getSaveFileName(dialog, "Uložiť Quincy Mobile", APK_NAME, "Aplikácia Android (*.apk)")
+        _, selected, suggested = builds[versions.currentIndex()]
+        filename, _ = QFileDialog.getSaveFileName(dialog, "Uložiť Quincy Mobile", suggested, "Aplikácia Android (*.apk)")
         if not filename:
             return
         destination = Path(filename)
@@ -157,8 +178,10 @@ def build_android_install_dialog(apk: Path, parent=None):
             return
         try:
             require_local_export(destination)
-            if destination.resolve() != apk.resolve():
-                copy2(apk, destination)
+            if destination.resolve() in {item[1].resolve() for item in builds}:
+                show_status("Vyberte iné miesto, aby zostala pribalená aplikácia zachovaná.")
+                return
+            copy2(selected, destination)
         except (OSError, ValueError) as error:
             show_status(f"APK sa nepodarilo uložiť. {error}")
             return

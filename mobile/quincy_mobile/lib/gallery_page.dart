@@ -2,7 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'coloring_page.dart';
+import 'drawing_sequence.dart';
 import 'package_library.dart';
+import 'recordings.dart';
+import 'stroke_player.dart';
 
 String _packageProblem(Object error) => switch (error is PlatformException
     ? error.code
@@ -106,7 +109,9 @@ class _GalleryPageState extends State<GalleryPage> {
                   child: ListTile(
                     leading: const Icon(Icons.collections_bookmark_outlined),
                     title: Text(package.title),
-                    subtitle: Text('Kresby · ${package.drawings.length}'),
+                    subtitle: Text(
+                      'Kresby ${drawingSequences(package.drawings).length}   ·   Nahrávky ${package.sounds.length}',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -136,27 +141,53 @@ class _PackagePage extends StatefulWidget {
   State<_PackagePage> createState() => _PackagePageState();
 }
 
-class _PackagePageState extends State<_PackagePage> {
+class _PackagePageState extends State<_PackagePage>
+    with WidgetsBindingObserver {
+  final _recordings = GlobalKey<RecordingsState>();
+  final _player = GlobalKey<StrokePlayerState>();
+
+  void _pause() {
+    _recordings.currentState?.stop();
+    _player.currentState?.pause();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _pause();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   String? _selected;
-  Future<DrawingOutline>? _outline;
+  late final _groups = drawingSequences(widget.package.drawings);
+  Future<DrawingSequence>? _outline;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.package.drawings.isNotEmpty) {
-      _select(widget.package.drawings.first);
+    WidgetsBinding.instance.addObserver(this);
+    if (_groups.isNotEmpty) {
+      _select(_groups.keys.first);
     }
   }
 
   void _select(String name) {
+    _pause();
     _selected = name;
-    _outline = widget.library
-        .preview(widget.package.id, name)
-        .then(DrawingOutline.new);
+    _outline = DrawingSequence.load(
+      widget.library,
+      widget.package.id,
+      _groups[name]!,
+    );
   }
 
   Future<void> _export() async {
+    _pause();
     setState(() => _saving = true);
     try {
       final saved = await widget.library.exportPackage(widget.package);
@@ -172,74 +203,133 @@ class _PackagePageState extends State<_PackagePage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.package.title)),
-    body: SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              OutlinedButton.icon(
-                onPressed: _saving ? null : _export,
-                icon: const Icon(Icons.save_alt_outlined),
-                label: const Text('Exportovať .quincy'),
-              ),
-              const SizedBox(height: 16),
-              if (_selected != null) ...[
-                DropdownButton<String>(
-                  value: _selected,
-                  isExpanded: true,
-                  onChanged: (name) {
-                    if (name != null) setState(() => _select(name));
-                  },
-                  items: [
-                    for (final name in widget.package.drawings)
-                      DropdownMenuItem(
-                        value: name,
-                        child: Text(name, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                ),
-                FutureBuilder<DrawingOutline>(
-                  future: _outline,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const LinearProgressIndicator();
-                    }
-                    final outline = snapshot.data;
-                    if (outline == null) {
-                      return const Text('Kresbu sa nepodarilo zobraziť.');
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DrawingPreview(
-                          key: const Key('gallery-drawing'),
-                          outline: outline,
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => ColoringPage(outline: outline),
+  Widget build(BuildContext context) {
+    final drawings = _groups.keys.toList();
+    final names = [
+      for (var i = 0; i < drawings.length; i++)
+        drawingLabel(drawings[i], i + 1),
+    ];
+    final seen = <String>{};
+    final duplicates = {
+      for (final name in names)
+        if (!seen.add(name)) name,
+    };
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.package.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (MediaQuery.sizeOf(context).width > 460)
+            TextButton.icon(
+              onPressed: _saving ? null : _export,
+              icon: const Icon(Icons.save_alt_outlined),
+              label: const Text('Exportovať .quincy'),
+            )
+          else
+            IconButton(
+              tooltip: 'Exportovať .quincy',
+              onPressed: _saving ? null : _export,
+              icon: const Icon(Icons.save_alt_outlined),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_selected != null) ...[
+                    DropdownButton<String>(
+                      key: const Key('drawing-select'),
+                      value: _selected,
+                      isExpanded: true,
+                      onChanged: (name) {
+                        if (name != null && name != _selected) {
+                          setState(() => _select(name));
+                        }
+                      },
+                      items: [
+                        for (int i = 0; i < drawings.length; i++)
+                          DropdownMenuItem(
+                            value: drawings[i],
+                            child: Text(
+                              duplicates.contains(names[i])
+                                  ? '${names[i]} · ${drawings[i]}'
+                                  : names[i],
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          icon: const Icon(Icons.palette_outlined),
-                          label: const Text('Vyfarbiť kresbu'),
-                        ),
                       ],
-                    );
-                  },
-                ),
-              ] else
-                const Text('Balík neobsahuje kresbu s náhľadom.'),
-            ],
+                    ),
+                    const SizedBox(height: 8),
+                    FutureBuilder<DrawingSequence>(
+                      future: _outline,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState != ConnectionState.done) {
+                          return const LinearProgressIndicator();
+                        }
+                        final outline = snapshot.data;
+                        if (outline == null) {
+                          return const Text('Kresbu sa nepodarilo zobraziť.');
+                        }
+                        return StrokePlayer(
+                          key: _player,
+                          outline: outline.outline,
+                          stepEnds: outline.stepEnds,
+                          onStep: (index) => _recordings.currentState?.follow(
+                            _groups[_selected]![index],
+                          ),
+                          onPause: () => _recordings.currentState?.stop(),
+                        );
+                      },
+                    ),
+                  ] else
+                    const Text('Balík neobsahuje kresbu s náhľadom.'),
+                  const SizedBox(height: 12),
+                  Recordings(
+                    key: _recordings,
+                    package: widget.package,
+                    library: widget.library,
+                    drawing: _selected,
+                    steps: _groups[_selected] ?? const [],
+                  ),
+                  if (_selected != null)
+                    FutureBuilder<DrawingSequence>(
+                      future: _outline,
+                      builder: (context, snapshot) {
+                        final outline = snapshot.data;
+                        if (snapshot.connectionState != ConnectionState.done ||
+                            outline == null) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              _pause();
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      ColoringPage(outline: outline.outline),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.palette_outlined),
+                            label: const Text('Vyfarbiť kresbu'),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

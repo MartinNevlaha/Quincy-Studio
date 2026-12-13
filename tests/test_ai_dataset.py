@@ -267,7 +267,7 @@ def test_quickdraw_cli_imports_simplified_pixels_and_caps_each_class(tmp_path, c
     drawing = json.loads(sample.read_text())["strokes"]
     assert drawing[0] == [[0.0, 0.0], [6.0, 3.0]]
     assert len(drawing[1]) == 1
-    assert "cat=1, apple=0, house=1" in capsys.readouterr().out
+    assert "cat=1, apple=0, snake=0, house=1" in capsys.readouterr().out
 
 
 def test_ingest_quickdraw_reports_unequal_axes_with_line_number(tmp_path):

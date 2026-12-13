@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from quincy_studio import flux_install
 from quincy_studio.android_install import APK_RELATIVE_PATH
 from quincy_studio.packaging.sd_slovak import SLOVAK_SD_PACKAGE
 
@@ -70,7 +71,6 @@ def _build_menu(window, groups):
 
 def build_main_window(
     *,
-    drawing_gallery_path: Path | None = None,
     drawing_flux_path: Path | None = None,
     drawing_model_path: Path | None = None,
     vision_model_path: Path | None = None,
@@ -88,6 +88,8 @@ def build_main_window(
             if not drawing_editor.confirm_discard_project_drawing() or not project_editor.confirm_discard():
                 event.ignore()
                 return
+            card_authoring.stop_card_audio()
+            card_authoring.cancel_generation()
             card_simulator.stop()
             super().closeEvent(event)
 
@@ -169,10 +171,9 @@ def build_main_window(
 
     local_drawing_model = drawing_model_path or _bundled_file(_DEFAULT_DRAWING_MODEL)
     card_authoring = build_card_authoring(
-        flux_path=drawing_flux_path or _DEFAULT_FLUX,
-        gallery_path=drawing_gallery_path or drawing_flux_path or _DEFAULT_FLUX,
-        drawing_model_path=local_drawing_model, on_export=show_export,
+        flux_path=drawing_flux_path or flux_install.install_path(), on_export=show_export,
     )
+    tabs.currentChanged.connect(lambda _: card_authoring.stop_card_audio())
     scenario_editor = build_scenario_editor(on_export=show_export)
     lesson_authoring = build_lesson_authoring(
         drawing_flux_path or _DEFAULT_FLUX, drawing_model_path=local_drawing_model,
@@ -198,7 +199,7 @@ def build_main_window(
     home_actions = (
         ("homeCreateLesson", "Vytvoriť lekciu", "Pripravte aktivitu s kresbami a pracovným listom.",
          focus(lesson_authoring)),
-        ("homeCreateCard", "Vytvoriť kartičku", "Pridajte obrázok a hlas pre robota Quincy.",
+        ("homeCreateCard", "Vytvoriť kartičku", "Vyberte si zo štyroch kresieb FLUX.2 Klein a pridajte slovenský hlas.",
          focus(card_authoring)),
         ("homeOpenProject", "Otvoriť projekt", "Pokračujte v úpravách uloženého súboru Quincy.",
          focus(project_editor, project_editor.choose_package)),

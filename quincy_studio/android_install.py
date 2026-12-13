@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from hashlib import file_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address
 from os import fstat
@@ -12,6 +13,33 @@ from threading import Event, Thread
 
 APK_NAME = "Quincy-Mobile-arm64.apk"
 APK_RELATIVE_PATH = Path("mobile") / APK_NAME
+APK_SHA256 = "95f6fbb61d55a61f2c2ecee5ae8dfda214adc91ec671d6dbf587aa6364d84ad7"
+TEST_APK_SHA256 = "124e91b9831bef6f0aa108e66aab6692cd3593963755760ca679d24251c6f413"
+
+
+def _apk_digest(path: Path) -> str:
+    try:
+        with path.open("rb") as stream:
+            return file_digest(stream, "sha256").hexdigest()
+    except OSError:
+        return ""
+
+
+def android_builds(apk: Path) -> list[tuple[str, Path, str]]:
+    """Keep local test installs available when a signed APK is supplied alongside."""
+    digest = _apk_digest(apk)
+    if not digest:
+        return []
+    signed = ("Quincy Mobile 0.3.3 · verejná verzia", "Quincy-Mobile-0.3.3-arm64.apk")
+    if digest == APK_SHA256:
+        return [(signed[0], apk, signed[1])]
+    if digest == TEST_APK_SHA256:
+        builds = [("Quincy Mobile 0.3.3 · testovací podpis", apk, "Quincy-Mobile-0.3.3-test-arm64.apk")]
+        public = apk.with_name("Quincy-Mobile-Android.apk")
+        if _apk_digest(public) == APK_SHA256:
+            builds.insert(0, (signed[0], public, signed[1]))
+        return builds
+    return [("Miestna APK · neoverená verzia", apk, APK_NAME)]
 
 
 @contextmanager

@@ -9,6 +9,8 @@ from sys import platform
 from tempfile import TemporaryDirectory
 
 from quincy_formats import PmdDrawing, backup_sd_image, validate_content_set
+from quincy_studio.authoring.drawing_steps import drawing_steps
+from quincy_studio.authoring.lettering import draw_letter
 from quincy_studio.authoring.nlp import match_category, normalize_input
 from quincy_studio.authoring.projects import build_card_project
 from quincy_studio.authoring.quincydraw import DrawingModel
@@ -95,12 +97,14 @@ def generate_lesson(topic: str, *, age: int, minutes: int, model: DrawingModel, 
         token = chr(ord("a") + index)
         exercise = ("Ukáž dve časti obrázka. Potom skús obrázok nakresliť." if age <= 5 else
                     "Pomenuj dve časti obrázka. Nakresli ho a pridaj jeden vlastný detail.")
-        steps = (StepSpec(text.description_sk), StepSpec(text.step_sk, drawing), StepSpec(exercise))
+        practice = (StepSpec(text.description_sk), *drawing_steps(drawing, text.name_sk, category.key))
+        steps = (*practice, StepSpec(exercise))
         quiz = QuizSpec(token, text.riddle_sk, text.answer_sk, f"Hľadaj obrázok s názvom {category.name_sk}.",
                         "Pozri si kresbu ešte raz a skús inú kartičku.")
-        lessons.append(LessonSpec(None, steps, (quiz,), drawing=drawing))
+        answer_mark = draw_letter(token.upper(), 3.4, 17.85, 0.8, 1.05, refine=True)
+        lessons.append(LessonSpec(None, steps, (quiz,), drawing=answer_mark))
         standalone = ContentProject("sk", ContentCategory.DRAWING, card_folder, text.name_sk, category.key,
-                                    (LessonSpec(None, steps[:2]),))
+                                    (LessonSpec(None, practice),))
         activities.append(Activity(text.name_sk, standalone, drawing, text.riddle_sk, exercise, token))
 
     first = activities[0]
@@ -108,7 +112,7 @@ def generate_lesson(topic: str, *, age: int, minutes: int, model: DrawingModel, 
     final_quiz = QuizSpec(first.answer, final_question, f"Správne. Prvý motív bol {first.title}.",
                           "Spomeň si na prvý obrázok v pracovnom liste.", "Skús si spomenúť na začiatok lekcie.")
     lessons.append(LessonSpec(None, (StepSpec("Na záver si zopakujeme kresby z tejto lekcie."),),
-                              (final_quiz,), drawing=first.drawing))
+                              (final_quiz,), drawing=lessons[0].drawing))
     project = ContentProject("sk", ContentCategory.DRAWING, folder, topic, topic, tuple(lessons))
     return GeneratedLesson(project, age, minutes, tuple(activities), final_question)
 

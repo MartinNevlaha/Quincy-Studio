@@ -81,6 +81,9 @@ class PiperSynthesizer:
                     model=str(self.model_path / PIPER_MODEL_FILENAME),
                     tokens=str(self.model_path / "tokens.txt"),
                     data_dir=str(self.model_path / "espeak-ng-data"),
+                    # Keep letter names and short Slovak hints consistent across takes.
+                    noise_scale=0.25,
+                    noise_scale_w=0.10,
                 ),
                 num_threads=1,
                 provider="cpu",

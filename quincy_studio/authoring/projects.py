@@ -12,13 +12,18 @@ service).
 """
 from __future__ import annotations
 
-from quincy_formats import PmdSegment
+from itertools import groupby
+from math import ceil, dist
+
+from quincy_formats import PmdDrawing, PmdPoint, PmdSegment
+from quincy_formats.kinematics import angles_to_coord
 from quincy_formats.errors import QuincyError
+from quincy_formats.pmd import parse_pmd, serialize_pmd
 from quincy_studio.authoring.knowledge import Category
 from quincy_studio.authoring.nlp import CategoryMatch, match_category
 from quincy_studio.authoring.quincydraw import DrawingModel, MultiStrokeDrawingModel, PathPoints
 from quincy_studio.authoring.text_gen import CardText, build_card_text
-from quincy_studio.authoring.validation import validate_drawing
+from quincy_studio.authoring.validation import DEFAULT_MAX_POINTS_PER_STROKE, validate_drawing
 from quincy_studio.content.generators import generate_drawing_card
 from quincy_studio.content.models import ContentProject
 from quincy_studio.importers.trace_to_pmd import paths_to_pmd
@@ -56,6 +61,19 @@ def _word_seed(word: str, *, offset: int = 0) -> int:
     return offset + sum(ord(ch) for ch in word.strip().lower())
 
 
+def _drawable(candidate: list[PathPoints]) -> list[PathPoints]:
+    if not any(candidate) or validate_drawing(candidate):
+        return []
+    # A motor-angle lookup can round a point at x=0 outside the canvas.
+    left = min(x for stroke in candidate for x, _ in stroke)
+    if left < _PMD_LEFT_INSET_CM:
+        offset = _PMD_LEFT_INSET_CM - left
+        candidate = [[(x + offset, y) for x, y in stroke] for stroke in candidate]
+        if validate_drawing(candidate):
+            return []
+    return candidate
+
+
 def _best_variant(
     model: DrawingModel,
     category: Category,
@@ -75,16 +93,8 @@ def _best_variant(
     else:
         candidates = [[path] for path in model.generate(category, seed=seed, count=count)]
     for index, candidate in enumerate(candidates):
-        if not any(candidate) or validate_drawing(candidate):
-            continue
-        # A motor-angle lookup can round a point at x=0 outside the canvas.
-        left = min(x for stroke in candidate for x, _ in stroke)
-        if left < _PMD_LEFT_INSET_CM:
-            offset = _PMD_LEFT_INSET_CM - left
-            candidate = [[(x + offset, y) for x, y in stroke] for stroke in candidate]
-            if validate_drawing(candidate):
-                continue
-        return index, candidate
+        if strokes := _drawable(candidate):
+            return index, strokes
     raise NoDrawableVariantError(category, len(candidates))
 
 
@@ -122,6 +132,10 @@ def build_card_project(
         # Guard: the gate passed but conversion dropped every point.
         raise NoDrawableVariantError(category, 1)
 
+    return _project(category, drawing, folder=folder, title_sk=title_sk, answer=answer)
+
+
+def _project(category: Category, drawing: PmdDrawing, *, folder=None, title_sk=None, answer="a"):
     text: CardText = build_card_text(category)
     return generate_drawing_card(
         category,
@@ -133,8 +147,82 @@ def build_card_project(
     )
 
 
+CARD_CHOICES = 4
+
+
+def _pen_route(strokes: list[PathPoints]) -> list[PathPoints]:
+    """Keep the first contour, then approach the nearest end of a remaining stroke."""
+    ordered = [strokes[0]]
+    remaining = strokes[1:]
+    while remaining:
+        pen = ordered[-1][-1]
+        _, index, reverse = min(
+            (dist(pen, line[end]), index, end == -1)
+            for index, line in enumerate(remaining) for end in (0, -1)
+        )
+        line = remaining.pop(index)
+        ordered.append(line[::-1] if reverse else line)
+
+    def travel(paths):
+        return sum(dist(a[-1], b[0]) for a, b in zip(paths, paths[1:]))
+
+    return min((ordered, strokes), key=travel)
+
+
+def _robot_drawing(strokes: list[PathPoints]) -> PmdDrawing | None:
+    """Interpolate between validated motor positions without rounding each sample to a LUT cell."""
+    paths = _pen_route([line for line in strokes if line])
+    drawing = paths_to_pmd(paths, refine=True)
+    if [len(s.points) for s in drawing.segments] != [len(path) for path in paths]:
+        return None
+
+    def position(p):
+        return angles_to_coord(p.left_angle_deg, p.right_angle_deg)
+
+    segments = []
+    for segment in drawing.segments:
+        points = [p for p, _ in groupby(segment.points)]
+        sampled = [points[0]]
+        for a, b in zip(points, points[1:]):
+            count = max(1, ceil(dist(position(a), position(b)) / 0.1))
+            for i in range(1, count):
+                sampled.append(PmdPoint(
+                    a.left_angle_deg + (b.left_angle_deg - a.left_angle_deg) * i / count,
+                    a.right_angle_deg + (b.right_angle_deg - a.right_angle_deg) * i / count,
+                ))
+            sampled.append(b)
+        if len(sampled) > DEFAULT_MAX_POINTS_PER_STROKE:
+            return None
+        segments.append(PmdSegment(tuple(sampled)))
+    if validate_drawing([[position(p) for p in s.points] for s in segments]):
+        return None
+    return PmdDrawing(drawing.source, tuple(segments))
+
+
+def card_choices(category: Category, model: MultiStrokeDrawingModel, *, seed: int) -> list[ContentProject]:
+    """Prepare distinct, drawable projects in memory, using the exact PMD precision of the export."""
+    choices = {}
+    for attempt in range(3):
+        missing = CARD_CHOICES - len(choices)
+        candidates = model.generate_drawings(category, seed=seed + attempt * CARD_CHOICES, count=missing)
+        for candidate in candidates:
+            strokes = _drawable(candidate)
+            if not strokes:
+                continue
+            drawing = _robot_drawing(strokes)
+            if drawing is None:
+                continue
+            data = serialize_pmd(drawing)
+            if data not in choices:
+                choices[data] = _project(category, parse_pmd(data))
+            if len(choices) == CARD_CHOICES:
+                return list(choices.values())
+    raise QuincyError("Nepodarilo sa získať štyri rôzne kresby pre robota. Skúste nové návrhy.")
+
+
 # Re-exported so callers may import the project core from one place.
 __all__ = [
+    "card_choices",
     "UnknownObjectError",
     "NoDrawableVariantError",
     "build_card_project",

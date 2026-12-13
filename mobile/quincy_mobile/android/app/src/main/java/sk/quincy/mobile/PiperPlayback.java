@@ -2,13 +2,6 @@ package sk.quincy.mobile;
 
 import android.content.Context;
 import android.content.res.AssetManager;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioFormat;
-import android.media.AudioManager;
-import android.media.AudioTrack;
-import android.os.SystemClock;
-
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
 import com.k2fsa.sherpa.onnx.OfflineTts;
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
@@ -27,19 +20,19 @@ final class PiperPlayback {
     private static final int MAX_TEXT_LENGTH = 600;
     private static final int MAX_PLAYBACK_SECONDS = 60;
 
-    private volatile boolean stopped;
+    private final PcmPlayback playback = new PcmPlayback();
 
     void stop() {
-        stopped = true;
+        playback.stop();
     }
 
     void read(Context context, String text) throws IOException {
         if (text == null || text.trim().isEmpty()) throw new IllegalArgumentException("empty_text");
         if (text.length() > MAX_TEXT_LENGTH) throw new IllegalArgumentException("text_too_long");
-        if (stopped) return;
+        if (playback.stopped()) return;
 
         File voice = prepareVoice(context);
-        if (stopped) return;
+        if (playback.stopped()) return;
         OfflineTtsConfig config = new OfflineTtsConfig();
         OfflineTtsVitsModelConfig vits = config.getModel().getVits();
         vits.setModel(new File(voice, MODEL).getPath());
@@ -56,7 +49,7 @@ final class PiperPlayback {
         } finally {
             engine.release();
         }
-        if (!stopped) play(context, generated);
+        play(context, generated);
     }
 
     private void play(Context context, GeneratedAudio generated) {
@@ -66,55 +59,7 @@ final class PiperPlayback {
                 || samples.length > rate * MAX_PLAYBACK_SECONDS) {
             throw new IllegalStateException("playback_failed");
         }
-        AudioAttributes attributes = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build();
-        AudioFormat format = new AudioFormat.Builder()
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .setSampleRate(rate)
-                .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                .build();
-        AudioManager audio = context.getSystemService(AudioManager.class);
-        AudioFocusRequest focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(attributes)
-                .setOnAudioFocusChangeListener(change -> {
-                    if (change < 0) stop();
-                })
-                .build();
-        if (audio == null || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            throw new IllegalStateException("playback_failed");
-        }
-        try {
-            playSamples(attributes, format, samples, rate);
-        } finally {
-            audio.abandonAudioFocusRequest(focus);
-        }
-    }
-
-    private void playSamples(AudioAttributes attributes, AudioFormat format, float[] samples, int rate) {
-        AudioTrack track = new AudioTrack.Builder()
-                .setAudioAttributes(attributes)
-                .setAudioFormat(format)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(samples.length * Float.BYTES)
-                .build();
-        try {
-            if (track.write(samples, 0, samples.length, AudioTrack.WRITE_BLOCKING) != samples.length) {
-                throw new IllegalStateException("playback_failed");
-            }
-            if (stopped) return;
-            track.play();
-            long deadline = SystemClock.elapsedRealtime() + 2000 + 1000L * samples.length / rate;
-            while (!stopped && track.getPlaybackHeadPosition() < samples.length) {
-                if (SystemClock.elapsedRealtime() >= deadline) {
-                    throw new IllegalStateException("playback_failed");
-                }
-                SystemClock.sleep(25);
-            }
-        } finally {
-            track.release();
-        }
+        playback.playSpeech(context, samples, rate);
     }
 
     private static synchronized File prepareVoice(Context context) throws IOException {

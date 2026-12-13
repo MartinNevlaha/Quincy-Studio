@@ -60,6 +60,15 @@ CATEGORIES: tuple[Category, ...] = (
         riddle_answer_sk="Správne, to je jablko!",
     ),
     Category(
+        key="snake",
+        name_sk="had",
+        synonyms_sk=("hada", "hadík", "hadíka"),
+        folder_hint="snake00",
+        description_sk="Had má dlhé ohybné telo pokryté šupinami.",
+        riddle_sk="Nemám nohy a predsa sa plazím. Keď sa zľaknem, zasyčím. Kto som?",
+        riddle_answer_sk="Výborne, je to had!",
+    ),
+    Category(
         key="house",
         name_sk="dom",
         synonyms_sk=("domu", "domov", "dome", "domom"),
@@ -101,3 +110,15 @@ def quickdraw_categories() -> tuple[Category, ...]:
             name_en=name_en,
         ))
     return tuple(categories)
+
+
+def flux_categories() -> tuple[Category, ...]:
+    """Extra card subjects do not change the 345 recognition labels."""
+    return (*quickdraw_categories(), Category(
+        key="saint_nicholas", name_sk="Mikuláš", name_en="Saint Nicholas",
+        synonyms_sk=("Mikuláša", "svätý Mikuláš", "svätého Mikuláša"),
+        folder_hint="mikulas",
+        description_sk="Mikuláš má dlhú bielu bradu a vysokú čiapku s krížom.",
+        riddle_sk="Každý rok v decembri nosím deťom sladkosti. Vieš, kto som?",
+        riddle_answer_sk="Výborne! Je to Mikuláš.",
+    ))

@@ -1,142 +1,200 @@
 import os
 from threading import Event
-from types import SimpleNamespace
+from time import monotonic, sleep
+from zipfile import ZipFile
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6", reason="PySide6 is an optional [gui] extra")
 
-from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QTabWidget
-from PySide6.QtTest import QTest
+from PySide6.QtCore import QStandardPaths
+from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QTabWidget, QToolButton
 
-from quincy_studio.authoring.quincydraw import GalleryModel
+from quincy_formats.pmd import parse_pmd, serialize_pmd
 from quincy_studio.gui import card_authoring
 from quincy_studio.gui.app import build_main_window, create_app
+from quincy_studio.packaging.quincy_pkg import unpack
+from tests.test_authoring_service import FakeSynth
 
 
 @pytest.fixture
-def application():
+def application(tmp_path, monkeypatch):
+    monkeypatch.setattr(QStandardPaths, "writableLocation", lambda _: str(tmp_path / "settings"))
+    monkeypatch.setattr(card_authoring, "gpu_devices", lambda _: {"vulkan0": "Graphics card"})
     return create_app([])
 
 
-def test_studio_exposes_only_flux_with_legacy_drawing_settings(application, tmp_path, monkeypatch):
+def wait_for(app, done):
+    deadline = monotonic() + 8
+    while not done():
+        app.processEvents()
+        sleep(.01)
+        assert monotonic() < deadline
+
+
+def test_card_letter_preserves_straight_sides_after_pmd_round_trip():
+    from math import dist
+    from quincy_formats.kinematics import angles_to_coord
+    from quincy_formats.pmd import parse_pmd
+    from quincy_studio.authoring.lettering import draw_letter
+
+    letter = draw_letter("M", right=3.4, top=17.85, width=0.8, height=1.05, refine=True)
+    segment, = parse_pmd(serialize_pmd(letter)).segments
+    points = [angles_to_coord(p.left_angle_deg, p.right_angle_deg) for p in segment.points]
+    assert max(dist(a, b) for a, b in zip(points, points[1:])) < 0.101
+    for xs, side in ((points[:12], 3.4), (points[-12:], 2.6)):
+        assert all(abs(x - side) < 0.001 for x, _ in xs)
+
+
+def test_window_without_flux_never_silently_exports_from_gallery_or_onnx(application, tmp_path, monkeypatch):
     retired = tmp_path / "drawing.onnx"
     retired.touch()
+    (tmp_path / "gallery").mkdir()
+    (tmp_path / "gallery/cat.json").write_text("[[[1, 13], [2, 13]]]")
     monkeypatch.setenv("QUINCY_DRAW_MODEL_PATH", str(retired))
-    monkeypatch.setenv("QUINCY_DRAW_MODEL_REGISTRY", str(tmp_path / "registry"))
-    monkeypatch.setattr(card_authoring.FluxDrawingModel, "is_available", lambda path: path == tmp_path)
-    window = build_main_window(drawing_flux_path=tmp_path)
+    window = build_main_window(drawing_flux_path=tmp_path, drawing_model_path=retired)
     try:
         assert window.findChild(QComboBox, "cardDrawingSource") is None
-        assert window.findChild(QLabel, "cardDrawingModel").text() == "FLUX.2 Klein · nová kresba"
-        assert window.findChild(QPushButton, "reviewDrawing") is None
-    finally:
-        window.close()
-
-
-def test_window_without_flux_or_gallery_disables_card_export(application, tmp_path, monkeypatch):
-    window = build_main_window(drawing_flux_path=tmp_path)
-    try:
-        _fill_export_form(window, tmp_path)
-        button = window.findChild(QPushButton, "createCard")
-        assert not button.isEnabled()
+        assert not window.findChild(QPushButton, "generateCard").isEnabled()
+        assert not window.findChild(QPushButton, "createCard").isEnabled()
         assert "lokálny FLUX" in window.findChild(QLabel, "cardExportStatus").text()
-        button.click()
     finally:
         window.close()
 
 
-def test_window_exports_from_prepared_flux_gallery(application, tmp_path, monkeypatch):
-    root = tmp_path / "flux"
-    (root / "gallery").mkdir(parents=True)
-    (root / "gallery" / "cat.json").write_text("[[[1, 13], [2, 13]], [[3, 14], [3, 15]]]")
-    exported = []
+def test_four_live_flux_choices_export_only_selected_pmd_and_reopen(application, tmp_path, monkeypatch):
+    pytest.importorskip("qrcode")
+    started, release = Event(), Event()
+    calls = []
+    proposals = []
+    real_choices = card_authoring.card_choices
 
-    def export_card(word, **kwargs):
-        assert word == "mačka"
-        assert kwargs["base_card"] == tmp_path / "base"
-        assert kwargs["parent"] == tmp_path / "out"
-        assert "backup_path" not in kwargs
-        exported.append(kwargs["model"])
-        dest = kwargs["parent"] / "Quincy-card-test"
-        card = dest / "cat0000"
-        card.mkdir(parents=True)
-        (card / "01.ias").write_text("{[P:/cat0000/S00.snd]}")
-        (card / "S00.snd").write_bytes(b"\x18\x00")
-        return SimpleNamespace(folder="cat0000", dest=dest)
+    def capture(*args, **kwargs):
+        result = real_choices(*args, **kwargs)
+        proposals.extend(result)
+        return result
 
-    monkeypatch.setattr(card_authoring, "export_card", export_card)
-    window = build_main_window(drawing_flux_path=root)
-    try:
-        _fill_export_form(window, tmp_path)
-        window.findChild(QPushButton, "studioGoCards").click()
-        assert window.findChild(QLineEdit, "cardBackup") is None
-        assert "pripravené kresby" in window.findChild(QLabel, "cardDrawingModel").text()
-        window.findChild(QPushButton, "createCard").click()
-        assert isinstance(exported[0], GalleryModel)
-        assert exported[0].root == root
-        tabs = window.findChild(QTabWidget)
-        assert tabs.currentWidget().objectName() == "cardSimulator"
-        assert window.findChild(QComboBox, "cardSimulationCards").currentData() == "cat0000"
-        assert window.findChild(QPushButton, "cardSimulationStart").isEnabled()
-        window.findChild(QPushButton, "cardPreviewBack").click()
-        assert tabs.currentWidget().objectName() == "cardAuthoring"
-        assert "cat0000" in window.findChild(QLabel, "cardExportStatus").text()
-        assert "Quincy-card-test" in window.findChild(QLabel, "cardExportStatus").text()
-    finally:
-        window.close()
-
-
-def test_window_uses_live_flux_by_default_without_blocking(application, tmp_path, monkeypatch):
     class LiveFlux:
-        def __init__(self, path):
+        def __init__(self, path, *, backend, cancel):
             assert path == tmp_path
+            self.backend = backend
 
-        @classmethod
-        def is_available(cls, path):
+        @staticmethod
+        def is_available(path):
             return path == tmp_path
 
-    started, release = Event(), Event()
-    call = {}
-
-    def export_card(word, **kwargs):
-        call.update(word=word, **kwargs)
-        started.set()
-        assert release.wait(5)
-        return SimpleNamespace(folder="qd00029", dest=kwargs["parent"] / "Quincy-card-test")
+        def generate_drawings(self, category, *, seed, count):
+            calls.append((category.name_sk, count, self.backend))
+            started.set()
+            assert release.wait(5)
+            return [[[(1.0, 13.0), (2.0 + i / 2, 13.0), (1.0, 14.0)]] for i in range(count)]
 
     monkeypatch.setattr(card_authoring, "FluxDrawingModel", LiveFlux)
-    monkeypatch.setattr(card_authoring, "export_card", export_card)
+    monkeypatch.setattr(card_authoring, "card_choices", capture)
+    monkeypatch.setattr(card_authoring, "PiperSynthesizer", FakeSynth)
     window = build_main_window(drawing_flux_path=tmp_path)
     try:
-        _fill_export_form(window, tmp_path)
-        window.findChild(QLineEdit, "cardWord").setText("bicykel")
-        assert window.findChild(QLabel, "cardDrawingModel").text() == "FLUX.2 Klein · nová kresba"
-        button = window.findChild(QPushButton, "createCard")
+        window.findChild(QPushButton, "studioGoCards").click()
+        device = window.findChild(QComboBox, "cardDevice")
+        wait_for(application, device.isEnabled)
+        assert device.currentData() == "vulkan0"
+        assert "4B" in window.findChild(QLabel, "cardDrawingModel").text()
+        word = window.findChild(QLineEdit, "cardWord")
+        generate = window.findChild(QPushButton, "generateCard")
+        save = window.findChild(QPushButton, "createCard")
         status = window.findChild(QLabel, "cardExportStatus")
-        button.click()
+        word.setText("nie je v zozname")
+        generate.click()
+        assert "známy motív" in status.text() and not calls
+        word.setText("mikulas")
+        generate.click()
         assert started.wait(1)
-        assert not button.isEnabled()
+        assert not generate.isEnabled() and not save.isEnabled() and not device.isEnabled()
         assert "FLUX" in status.text()
         release.set()
-        for _ in range(50):
-            if button.isEnabled():
-                break
-            QTest.qWait(20)
-        assert button.isEnabled()
-        assert "qd00029" in status.text()
-        assert isinstance(call["model"], LiveFlux)
-        assert call["word"] == "bicykel" and call["variants"] == 1
-        assert isinstance(call["seed"], int)
+        wait_for(application, generate.isEnabled)
+        tiles = [window.findChild(QToolButton, f"cardChoice{i}") for i in range(1, 5)]
+        assert all(t.isEnabled() and not t.icon().isNull() for t in tiles)
+        assert not save.isEnabled() and not list(tmp_path.glob("Quincy-*"))
+        played = []
+        def play(parent, clip, finished, failed):
+            played.append(clip)
+            return lambda: None
+        monkeypatch.setattr(card_authoring, "_play_pcm", play)
+        sounds = window.findChild(QComboBox, "cardSounds")
+        assert sounds.count() == 7 and sounds.isEnabled()
+        tiles[2].click()
+        assert sounds.itemText(1) == "Krok 1 z 2"
+        sounds.setCurrentIndex(1)
+        window.findChild(QPushButton, "cardPlaySound").click()
+        assert len(played) == 1
+        assert save.isEnabled()
+        save.click()
+        assert "priečinok" in status.text()
+        window.findChild(QLineEdit, "cardDestination").setText(str(tmp_path))
+        window.findChild(QLineEdit, "cardBase").setText(str(tmp_path))
+        save.click()
+        assert "mimo" in status.text() and not list(tmp_path.glob("Quincy-*"))
+        window.findChild(QLineEdit, "cardBase").clear()
+        save.click()
+        wait_for(application, generate.isEnabled)
+        assert calls == [("Mikuláš", 4, "vulkan0")]
+        package, = tmp_path.glob("Quincy-*/karticka.quincy")
+        assert unpack(package).verify_integrity() and (package.parent / "qr.svg").is_file()
+        expected = serialize_pmd(proposals[2].lesson_specs[0].steps[0].drawing)
+        with ZipFile(package) as z:
+            folder = package.parent.name.split("-")[-1]
+            first, second = [parse_pmd(z.read(f"{folder}/L0D{i}.pmd")).segments[0] for i in range(2)]
+            assert first.points[-1] == second.points[0]
+            assert first.points + second.points[1:] == parse_pmd(expected).segments[0].points
+            assert z.read(f"{folder}/L0Q0C.pmd") != expected
+            assert b"[C:m]" in z.read(f"{folder}/01.ias")
+            assert z.read(f"{folder}/L0S0.snd") == played[0].pcm
+        assert window.findChild(QTabWidget).currentWidget().objectName() == "cardSimulator"
+        window.findChild(QPushButton, "cardPreviewBack").click()
+        assert window.findChild(QTabWidget).currentWidget().objectName() == "cardAuthoring"
+        device.setCurrentIndex(0)
+        generate.click()
+        wait_for(application, generate.isEnabled)
+        assert calls[-1] == ("Mikuláš", 4, "cpu")
+        assert not save.isEnabled()
+        tiles[1].click()
+        word.setText("pes")
+        assert not save.isEnabled() and all(t.icon().isNull() for t in tiles)
     finally:
         release.set()
         window.close()
+    reopened = build_main_window(drawing_flux_path=tmp_path)
+    try:
+        device = reopened.findChild(QComboBox, "cardDevice")
+        wait_for(application, device.isEnabled)
+        assert device.currentData() == "cpu"
+    finally:
+        reopened.close()
 
 
-def _fill_export_form(window, tmp_path):
-    window.findChild(QLineEdit, "cardWord").setText("mačka")
-    for field, name in (("cardBase", "base"), ("cardDestination", "out")):
-        path = tmp_path / name
-        path.mkdir()
-        window.findChild(QLineEdit, field).setText(str(path))
+def test_cancel_generation_and_cpu_only_mode(application, tmp_path, monkeypatch):
+    monkeypatch.setattr(card_authoring, "gpu_devices", lambda _: {})
+    monkeypatch.setattr(card_authoring.FluxDrawingModel, "is_available", staticmethod(lambda _: True))
+
+    def stop(self, *args, **kwargs):
+        assert self.backend == "cpu" and self.cancel.wait(3)
+        self._check_cancelled()
+
+    monkeypatch.setattr(card_authoring.FluxDrawingModel, "generate_drawings", stop)
+    window = build_main_window(drawing_flux_path=tmp_path)
+    try:
+        device = window.findChild(QComboBox, "cardDevice")
+        wait_for(application, device.isEnabled)
+        assert device.currentData() == "cpu" and not device.model().item(1).isEnabled()
+        window.findChild(QLineEdit, "cardWord").setText("Mikuláš")
+        generate = window.findChild(QPushButton, "generateCard")
+        generate.click()
+        window.findChild(QPushButton, "cancelCard").click()
+        wait_for(application, generate.isEnabled)
+        assert "zastavené" in window.findChild(QLabel, "cardExportStatus").text()
+        assert not window.findChild(QPushButton, "createCard").isEnabled()
+        assert not list(tmp_path.glob("Quincy-*"))
+    finally:
+        window.close()

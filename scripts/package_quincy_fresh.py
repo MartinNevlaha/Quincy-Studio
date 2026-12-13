@@ -13,11 +13,10 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from quincy_studio.android_install import APK_RELATIVE_PATH
+from quincy_studio.android_install import APK_RELATIVE_PATH, APK_SHA256
 from quincy_studio.packaging.quincy_pkg import unpack
 from quincy_studio.packaging.sd_slovak import SLOVAK_SD_PACKAGE, _update_description
 
-APK_SHA256 = "0121e0d6b23503560e35b0488a187d8a85e730bd9792bb549eda4f79d0c05528"
 FRESH = Path("quincy_studio/packaging/fresh")
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
 VOICE = "sk_SK-lili-medium"
@@ -59,7 +58,7 @@ def bundle_app(args, destination):
     if args.android_apk is not None:
         with args.android_apk.open("rb") as stream:
             if file_digest(stream, "sha256").hexdigest() != APK_SHA256:
-                raise ValueError("Expected the signed Quincy Mobile 0.3.2 release")
+                raise ValueError("Expected the signed Quincy Mobile 0.3.3 release")
         target = destination / APK_RELATIVE_PATH
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(args.android_apk, target)
@@ -90,11 +89,23 @@ def build_deb(args, workspace, artifact):
          libxcb1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1,
          libxcb-render-util0, libxcb-xkb1, libxkbcommon-x11-0, libx11-xcb1,
          libpulse0, libglib2.0-0t64, libdbus-1-3, libfontconfig1, libgssapi-krb5-2,
-         ca-certificates
+         ca-certificates, libgomp1, libvulkan1
         Description: Quincy Studio with an included desktop recognition model
-         First launch installs runtime packages from their upstream distributors.
+         Setup downloads FLUX.2 Klein from Hugging Face (5 GB).
         Breaks: quincy-studio-vision-update
         """), encoding="utf-8")
+    postinst = metadata / "postinst"
+    postinst.write_text(dedent(f"""\
+        #!/bin/sh
+        set -e
+        if [ "$1" = configure ]; then
+            echo "Quincy Studio · FLUX.2 Klein · Hugging Face (5 GB)"
+            if ! /usr/bin/python3 -I /opt/quincy-studio/app/{FRESH}/bootstrap.py --prepare-flux; then
+                echo "FLUX.2 Klein sa nepodarilo stiahnuť. Studio zopakuje inštaláciu pri spustení." >&2
+            fi
+        fi
+        """), encoding="utf-8")
+    postinst.chmod(0o755)
     applications = package / "usr/share/applications"
     applications.mkdir(parents=True)
     (applications / "quincy-studio.desktop").write_text(dedent(f"""\
@@ -141,7 +152,7 @@ def main():
     parser.add_argument("--drawing", type=Path, required=True)
     parser.add_argument("--voice", type=Path, required=True)
     parser.add_argument("--python-setup", type=Path)
-    parser.add_argument("--android-apk", type=Path, help="Signed public Quincy Mobile 0.3.2 APK")
+    parser.add_argument("--android-apk", type=Path, help="Signed public Quincy Mobile 0.3.3 APK")
     parser.add_argument("--slovak-sd-package", type=Path, help="Public v2 voice and lettering resource")
     args = parser.parse_args()
     output = args.output.resolve()

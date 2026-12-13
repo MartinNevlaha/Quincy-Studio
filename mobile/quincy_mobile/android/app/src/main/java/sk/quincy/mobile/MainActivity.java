@@ -198,6 +198,7 @@ public final class MainActivity extends FlutterActivity {
 
     @Override
     protected void onPause() {
+        if (library != null) library.stopSound();
         stopSpeaking();
         super.onPause();
     }

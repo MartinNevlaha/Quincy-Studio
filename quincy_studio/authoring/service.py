@@ -29,6 +29,8 @@ from uuid import uuid4
 
 from quincy_formats import backup_sd_image, validate_content_set
 
+from quincy_studio.authoring.drawing_steps import drawing_steps
+from quincy_studio.authoring.lettering import LETTER_NAMES, draw_letter
 from quincy_studio.authoring.nlp import CategoryMatch
 from quincy_studio.authoring.projects import (
     NoDrawableVariantError,
@@ -38,15 +40,17 @@ from quincy_studio.authoring.projects import (
 from quincy_studio.authoring.quincydraw import DrawingModel
 from quincy_studio.authoring.voice import synthesize_and_approve
 from quincy_studio.content.build import build_content, plan_audio_texts
+from quincy_studio.content.models import ContentProject
 from quincy_studio.packaging.builder import ContentValidationError, build_complete_sd_image
 from quincy_studio.packaging.quincy_pkg import pack
-from quincy_studio.qr.payload import format_payload
+from quincy_studio.qr.payload import format_payload, sk_answer_to_ascii
 from quincy_studio.qr.render import render_card_sheet
 
 # Re-exported so callers keep one import path for the authoring exceptions.
 __all__ = [
     "create_card",
     "export_card",
+    "export_card_project",
     "ExportReport",
     "UnknownObjectError",
     "NoDrawableVariantError",
@@ -114,6 +118,7 @@ def create_card(
         variants=variants, seed=seed, match=match,
     )
 
+    project = standalone_card(project)
     approvals = approve_project_audio(project, synth, voice=voice, engine=engine, model_name=model_name)
 
     build_complete_sd_image(
@@ -141,22 +146,51 @@ def export_card(
     variants: int = 4, seed: int | None = None,
 ) -> ExportReport:
     """Create an independent editable card and QR sheet in a fresh directory."""
+    project = build_card_project(word, model=model, variants=variants, seed=seed)
+    return export_card_project(project, synth=synth, base_card=base_card, parent=parent)
+
+
+def standalone_card(project: ContentProject) -> ContentProject:
+    """Self-contained drawing card. Answer with the initial and write it below the picture."""
+    lesson, = project.lesson_specs
+    quiz, = lesson.quizzes
+    step, = lesson.steps
+    initial = project.title_sk[0].upper()
+    token = sk_answer_to_ascii(initial).lower()
+    spoken = LETTER_NAMES[initial]
+    clue = quiz.prompt_sk
+    if clue == "Ako sa volá obrázok, ktorý sme nakreslili?":
+        clue = "Čo sme nakreslili?"
+    prompt = f"{clue} Prilož kartičku s prvým písmenom."
+    tip = f"Nájdi písmeno {spoken}, ako {project.title_sk}."
+    if not initial.isascii():
+        tip += f" Použi kartičku s písmenom {LETTER_NAMES[token.upper()]}."
+    if project.title_en == "saint_nicholas":
+        tip = "Em, ako mama, med a Mikuláš."
+    elif project.title_en == "snake":
+        tip = "Há, ako had, hora a hruška."
+    # FLUX drawings occupy y=11..17 cm. Even the tallest accent stays below them.
+    answer_drawing = draw_letter(initial, right=3.4, top=17.85, width=0.8, height=1.05, refine=True)
+    lesson = replace(
+        lesson, prompt=None, drawing=answer_drawing,
+        steps=drawing_steps(step.drawing, project.title_sk, project.title_en),
+        quizzes=(replace(quiz, answer=token, prompt_sk=prompt, tip_sk=tip,
+                         wrong_sk="To nebolo ono. Skús to ešte raz."),),
+    )
+    return replace(project, lesson_specs=(lesson,))
+
+
+def export_card_project(
+    project: ContentProject, *, synth, base_card: Path | None, parent: Path,
+) -> ExportReport:
+    """Add voice and QR codes to the selected project without running the model again."""
     parent = Path(parent).resolve()
     if base_card is not None and parent.is_relative_to(Path(base_card).resolve()):
         raise ValueError("Vyberte priečinok mimo pôvodnej SD karty.")
     folder = "q" + uuid4().hex[:6]
-    project = build_card_project(word, model=model, folder=folder, variants=variants, seed=seed)
-    # Keep both quiz responses in this card. A standalone upload must not
-    # depend on (or replace) shared speech in the robot's Effects folder.
-    lesson, = project.lesson_specs
-    quiz, = lesson.quizzes
-    step, = lesson.steps
-    lesson = replace(
-        lesson, prompt=None, drawing=step.drawing,
-        steps=(replace(step, prompt=f"{lesson.prompt} {step.prompt}"),),
-        quizzes=(replace(quiz, wrong_sk="Skús inú kartičku."),),
-    )
-    project = replace(project, lesson_specs=(lesson,))
+    project = replace(project, card_folder=folder)
+    project = standalone_card(project)
+    quiz, = project.lesson_specs[0].quizzes
     destination = parent / f"Quincy-{folder}"
     with TemporaryDirectory(prefix=".quincy-card-", dir=parent) as temp:
         stage = Path(temp)
@@ -170,7 +204,7 @@ def export_card(
         pack(content.staging_root, bundle / "karticka.quincy", title=project.title_sk, projects=(project,))
         render_card_sheet(
             [format_payload("A", folder), format_payload("B", quiz.answer)],
-            labels=[project.title_sk.capitalize(), "Odpoveď"], out_path=bundle / "qr.svg",
+            labels=[project.title_sk.capitalize(), f"Odpoveď · {project.title_sk[0].upper()}"], out_path=bundle / "qr.svg",
         )
         if base_card is not None:
             sd, backup = bundle / "sd", stage / "backup"

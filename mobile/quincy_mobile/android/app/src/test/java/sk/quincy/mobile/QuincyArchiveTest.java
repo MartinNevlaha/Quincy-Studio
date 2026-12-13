@@ -3,6 +3,8 @@ package sk.quincy.mobile;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Arrays;
+import java.util.zip.ZipFile;
 
 public final class QuincyArchiveTest {
     private static void reject(String path) throws Exception {
@@ -22,6 +24,26 @@ public final class QuincyArchiveTest {
         }
         List<?> strokes = QuincyArchive.preview(fixture, lesson.drawings().get(0));
         if (strokes.isEmpty()) throw new AssertionError("Studio PMD preview is empty");
+        if (lesson.sounds().isEmpty() || !lesson.equals(QuincyArchive.readStored(fixture))) {
+            throw new AssertionError("Missing or inconsistent stored recordings");
+        }
+        try (ZipFile zip = new ZipFile(fixture)) {
+            for (String name : lesson.sounds()) {
+                byte[] samples = QuincyArchive.sound(fixture, name);
+                if (samples.length == 0 || samples.length % 2 != 0
+                        || !Arrays.equals(samples, zip.getInputStream(zip.getEntry(name)).readAllBytes())) {
+                    throw new AssertionError("Incorrect PCM for " + name);
+                }
+            }
+        }
+        for (String name : List.of("../invalid.snd", "missing.snd", lesson.drawings().get(0))) {
+            try {
+                QuincyArchive.sound(fixture, name);
+                throw new AssertionError("Expected audio rejection");
+            } catch (IOException expected) {
+                if (!"bad_sound".equals(expected.getMessage())) throw expected;
+            }
+        }
         for (int i = 1; i < args.length; i++) reject(args[i]);
         System.out.println("Studio metadata, PMD preview and " + (args.length - 1) + " malformed archives verified");
     }

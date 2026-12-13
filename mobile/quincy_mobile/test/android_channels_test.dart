@@ -28,11 +28,23 @@ void main() {
         'title': 'Ovocie',
         'language': 'sk',
         'drawings': ['lc1fe00/L0D1.pmd'],
+        'sounds': ['lc1fe00/L0S1.snd'],
       };
       var imports = 0;
       var exports = 0;
+      final playback = <String>[];
       messenger.setMockMethodCallHandler(libraryChannel, (call) async {
         switch (call.method) {
+          case 'playSound':
+            expect(call.arguments, {
+              'id': message['id'],
+              'name': 'lc1fe00/L0S1.snd',
+            });
+            playback.add(call.method);
+            return null;
+          case 'stopSound':
+            playback.add(call.method);
+            return null;
           case 'list':
             return [message];
           case 'import':
@@ -55,6 +67,9 @@ void main() {
         fail('Unexpected method ${call.method}');
       });
       final listed = (await library.list()).single;
+      await library.playSound(listed.id, listed.sounds.single);
+      await library.stopSound();
+      expect(playback, ['playSound', 'stopSound']);
       expect(listed.language, 'sk');
       expect((await library.importPackage())?.title, 'Ovocie');
       expect(await library.importPackage(), isNull);

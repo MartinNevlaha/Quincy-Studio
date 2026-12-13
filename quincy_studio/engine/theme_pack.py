@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from quincy_studio.authoring.projects import UnknownObjectError, build_card_project
 from quincy_studio.authoring.quincydraw import DrawingModel
+from quincy_studio.authoring.service import standalone_card
 from quincy_studio.content.models import ContentProject
 
 
@@ -29,8 +30,8 @@ def build_theme_pack(
     if not isinstance(words, (list, tuple)):
         raise TypeError(f"build_theme_pack: words must be a list, got {type(words).__name__}")
     return [
-        build_card_project(
+        standalone_card(build_card_project(
             word, model=model, folder=f"{folder_prefix}{index:05d}"
-        )
+        ))
         for index, word in enumerate(words)
     ]

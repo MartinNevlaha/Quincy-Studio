@@ -26,7 +26,7 @@ Section "Quincy Studio"
     StrCmp $0 0 +2
     Goto setup_failed
 
-    DetailPrint "Sťahujem súčasti Quincy Studia…"
+    DetailPrint "Sťahujem súčasti Studia a FLUX.2 Klein z Hugging Face (5 GB)…"
     SetOutPath "$INSTDIR"
     ExecWait '"$INSTDIR\python-3.13.17\python.exe" -I "$INSTDIR\app\quincy_studio\packaging\fresh\bootstrap.py" --prepare' $0
     StrCmp $0 0 +2
@@ -41,7 +41,7 @@ Section "Quincy Studio"
     Goto done
 
     setup_failed:
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Inštalácia súčastí zlyhala. Skontrolujte pripojenie na internet a znova spustite inštalátor." /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Inštalácia súčastí zlyhala. Skontrolujte voľné miesto na disku a pripojenie na internet a znova spustite inštalátor." /SD IDOK
     SetErrorLevel 1
     Quit
     done:

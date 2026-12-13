@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 import os
+from queue import Empty, SimpleQueue
 from pathlib import Path, PurePosixPath
 import site
 import subprocess
@@ -13,6 +14,9 @@ import tempfile
 from urllib.request import urlopen
 
 APP = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(APP))
+from quincy_studio import flux_install
+
 LOCK = Path(__file__).with_name("runtime-lock.json")
 READY = sha256(LOCK.read_bytes()).hexdigest()[:16]
 
@@ -102,14 +106,18 @@ def launch(runtime):
             Path(staged.name).replace(target)
     os.environ["QUINCY_PIPER_MODEL_DIR"] = str(voice)
     site.addsitedir(str(runtime / "packages"))
-    sys.path.insert(0, str(APP))
     from quincy_studio.gui.app import main
 
     return main()
 
 
+def prepare_models(runtime, progress):
+    prepare(runtime)
+    flux_install.prepare_flux(flux_install.install_path(), progress)
+
+
 def prepare_with_progress(runtime):
-    if (runtime / "ready").is_file():
+    if (runtime / "ready").is_file() and flux_install.ready(flux_install.install_path()):
         return
     import tkinter as tk
     from tkinter import messagebox, ttk
@@ -117,15 +125,25 @@ def prepare_with_progress(runtime):
     window = tk.Tk()
     window.title("Quincy Studio")
     ttk.Label(window, text="Pripravujem prvé spustenie Quincy Studia").pack(padx=28, pady=(22, 8))
-    ttk.Label(window, text="Sťahujem súčasti aplikácie. Modely už sú v balíku.").pack(padx=28, pady=(0, 8))
+    updates = SimpleQueue()
+    label = ttk.Label(window, text="Pripravujem knižnice a FLUX.2 Klein z Hugging Face (5 GB).")
+    label.pack(padx=28, pady=(0, 8))
     progress = ttk.Progressbar(window, mode="indeterminate", length=280)
     progress.pack(padx=28, pady=(0, 22))
     progress.start()
     window.protocol("WM_DELETE_WINDOW", lambda: None)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(prepare, runtime)
+        future = pool.submit(prepare_models, runtime, lambda *args: updates.put(args))
 
         def finish():
+            try:
+                while True:
+                    name, done, total = updates.get_nowait()
+                    progress.stop()
+                    progress.configure(mode="determinate", value=100 * done / total)
+                    label.configure(text=f"FLUX.2 Klein   {done/1e9:.2f} / {total/1e9:.2f} GB   ·   {name}")
+            except Empty:
+                pass
             if not future.done():
                 window.after(100, finish)
                 return
@@ -136,13 +154,27 @@ def prepare_with_progress(runtime):
         window.after(100, finish)
         window.mainloop()
         window.destroy()
-        future.result()
+        # Card generation needs FLUX. Keep backup and recovery usable offline.
+        if not (runtime / "ready").is_file():
+            future.result()
 
 
 def main():
     runtime = runtime_path()
-    if sys.argv[1:] == ["--prepare"]:
-        prepare(runtime)
+    if sys.argv[1:] in (["--prepare"], ["--prepare-flux"]):
+        last = -1
+
+        def report(name, done, total):
+            nonlocal last
+            percent = 100 * done // total
+            if percent != last:
+                print(f"FLUX.2 Klein   {percent}%   {name}", flush=True)
+                last = percent
+
+        if sys.argv[1:] == ["--prepare-flux"]:
+            flux_install.prepare_flux(flux_install.SYSTEM, report)
+        else:
+            prepare_models(runtime, report)
         return 0
     if sys.platform == "linux":
         prepare_with_progress(runtime)

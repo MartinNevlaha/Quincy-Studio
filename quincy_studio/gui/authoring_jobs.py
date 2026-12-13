@@ -9,7 +9,7 @@ from quincy_formats.errors import QuincyError
 AUTHORING_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="quincy-authoring")
 
 
-def bind_authoring_job(widget, button, status, *, success):
+def bind_authoring_job(widget, button, status, *, success, finished=None, failure="Export sa nepodaril."):
     from PySide6.QtCore import QTimer
 
     timer = QTimer(widget)
@@ -28,9 +28,12 @@ def bind_authoring_job(widget, button, status, *, success):
         except KeyError as exc:
             status.setText(f"V lokálnom modeli chýba požadovaná kresba. {exc}")
         except (QuincyError, OSError, ImportError, ValueError, RuntimeError) as exc:
-            status.setText(f"Export sa nepodaril. {exc}")
+            status.setText(f"{failure} {exc}".strip())
         else:
             status.setText(success(result))
+        finally:
+            if finished is not None:
+                finished()
 
     def start(task, message):
         nonlocal pending

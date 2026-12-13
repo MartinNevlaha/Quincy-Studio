@@ -34,6 +34,7 @@ final class QuincyLibraryChannel {
     private final File directory;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Pick pending;
+    private PcmPlayback recording;
     private boolean closed;
 
     private record Pick(int request, String id, MethodChannel.Result result) {}
@@ -50,6 +51,22 @@ final class QuincyLibraryChannel {
                 case "export" -> pick(EXPORT_PACKAGE, call.argument("id"), call.argument("title"), result);
                 case "preview" -> run(result, () -> QuincyArchive.preview(packageFile(call.argument("id")),
                         call.argument("name")));
+                case "playSound" -> {
+                    stopSound();
+                    PcmPlayback player = new PcmPlayback();
+                    recording = player;
+                    run(result, () -> {
+                        if (!player.stopped()) {
+                            byte[] pcm = QuincyArchive.sound(packageFile(call.argument("id")), call.argument("name"));
+                            player.playRecording(activity, pcm);
+                        }
+                        return null;
+                    });
+                }
+                case "stopSound" -> {
+                    stopSound();
+                    result.success(null);
+                }
                 default -> result.notImplemented();
             }
         });
@@ -195,7 +212,7 @@ final class QuincyLibraryChannel {
                 String message = error.getMessage();
                 code = message == null ? "package_io" : switch (message) {
                     case "invalid_package", "unsupported_package", "package_too_large", "package_conflict",
-                            "bad_preview", "package_io" -> message;
+                            "bad_preview", "package_io", "bad_sound", "sound_too_long", "playback_failed" -> message;
                     default -> error instanceof java.util.zip.ZipException ? "invalid_package" : "package_io";
                 };
             }
@@ -209,7 +226,13 @@ final class QuincyLibraryChannel {
         });
     }
 
+    void stopSound() {
+        if (recording != null) recording.stop();
+        recording = null;
+    }
+
     void close() {
+        stopSound();
         closed = true;
         pending = null;
         channel.setMethodCallHandler(null);

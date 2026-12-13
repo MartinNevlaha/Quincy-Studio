@@ -46,7 +46,8 @@ final class PmdPreview {
         double x = (leftX + rightX) / 2;
         double y = (leftY + rightY) / 2;
         double angle = x == 0 && y == 0 ? 0 : Math.atan(x / y);
-        return Arrays.asList(x + Math.sin(angle) * height, y + Math.cos(angle) * height);
+        // The motors face the child. Match Studio's paper view, including letters.
+        return Arrays.asList(-(x + Math.sin(angle) * height), y + Math.cos(angle) * height);
     }
 
     private static IOException invalid() {

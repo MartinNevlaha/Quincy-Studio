@@ -27,6 +27,8 @@ final class QuincyArchive {
     private static final long MAX_TOTAL_BYTES = 128L * 1024 * 1024;
     private static final int MAX_MEMBER_BYTES = 32 * 1024 * 1024;
     private static final int MAX_PMD_BYTES = 512 * 1024;
+    static final int SAMPLE_RATE = 16000;
+    private static final int MAX_SOUND_BYTES = 120 * SAMPLE_RATE * Short.BYTES;
     private static final int MAX_ENTRIES = 4000;
     private static final int MAX_METADATA_BYTES = 1024 * 1024;
     private static final String MANIFEST = "manifest.json";
@@ -36,13 +38,14 @@ final class QuincyArchive {
 
     private QuincyArchive() {}
 
-    record Lesson(String id, String title, String language, List<String> drawings) {
+    record Lesson(String id, String title, String language, List<String> drawings, List<String> sounds) {
         Map<String, Object> message() {
             Map<String, Object> values = new HashMap<>();
             values.put("id", id);
             values.put("title", title);
             values.put("language", language);
             values.put("drawings", drawings);
+            values.put("sounds", sounds);
             return values;
         }
     }
@@ -89,6 +92,7 @@ final class QuincyArchive {
             JSONObject expected = readMetadata(zip, INTEGRITY);
             if (expected.length() != names.size()) throw invalid("invalid_package");
             List<String> drawings = new ArrayList<>();
+            List<String> sounds = new ArrayList<>();
             for (String name : names) {
                 String hash = expected.getString(name);
                 if (!hash.matches("[0-9a-f]{64}")) throw invalid("invalid_package");
@@ -97,9 +101,12 @@ final class QuincyArchive {
                 if (name.toLowerCase(Locale.ROOT).endsWith(".pmd") && entry.getSize() <= MAX_PMD_BYTES) {
                     drawings.add(name);
                 }
+                if (name.toLowerCase(Locale.ROOT).endsWith(".snd")) sounds.add(name);
             }
             Collections.sort(drawings);
-            return new Lesson(id, title, language, Collections.unmodifiableList(drawings));
+            Collections.sort(sounds);
+            return new Lesson(id, title, language, Collections.unmodifiableList(drawings),
+                    Collections.unmodifiableList(sounds));
         } catch (JSONException error) {
             throw new IOException("invalid_package", error);
         }
@@ -111,6 +118,20 @@ final class QuincyArchive {
         }
         try (ZipFile zip = new ZipFile(path)) {
             return PmdPreview.parse(readBytes(zip, zip.getEntry(name), MAX_PMD_BYTES, "bad_preview"));
+        }
+    }
+
+    static byte[] sound(File path, String name) throws IOException {
+        if (name == null || !safeName(name) || !name.toLowerCase(Locale.ROOT).endsWith(".snd")) {
+            throw invalid("bad_sound");
+        }
+        try (ZipFile zip = new ZipFile(path)) {
+            ZipEntry entry = zip.getEntry(name);
+            if (entry == null || entry.getSize() <= 0 || entry.getSize() % Short.BYTES != 0) {
+                throw invalid("bad_sound");
+            }
+            if (entry.getSize() > MAX_SOUND_BYTES) throw invalid("sound_too_long");
+            return readBytes(zip, entry, MAX_SOUND_BYTES, "bad_sound");
         }
     }
 

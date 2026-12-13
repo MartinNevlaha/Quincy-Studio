@@ -233,7 +233,8 @@ class _GrownUpsPage extends StatelessWidget {
       children: [
         _Activity(
           title: 'Otvoriť galériu',
-          description: 'Pridajte kresby zo súboru vytvoreného v Quincy Studio.',
+          description:
+              'Prehrajte zvuky a sledujte ťahy robota z Quincy Studia.',
           icon: Icons.collections_bookmark_outlined,
           color: const Color(0xFFCAF1DE),
           onTap: () => _open(context, (_) => const GalleryPage()),

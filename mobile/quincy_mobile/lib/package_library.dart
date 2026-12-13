@@ -6,6 +6,7 @@ class StudioPackage {
     required this.title,
     required this.language,
     required this.drawings,
+    this.sounds = const [],
   });
 
   factory StudioPackage.fromMessage(Map<Object?, Object?> data) =>
@@ -14,12 +15,14 @@ class StudioPackage {
         title: data['title'] as String,
         language: data['language'] as String,
         drawings: List<String>.from(data['drawings'] as List),
+        sounds: List<String>.from(data['sounds'] as List? ?? const []),
       );
 
   final String id;
   final String title;
   final String language;
   final List<String> drawings;
+  final List<String> sounds;
 }
 
 abstract interface class PackageLibrary {
@@ -27,12 +30,21 @@ abstract interface class PackageLibrary {
   Future<StudioPackage?> importPackage();
   Future<bool> exportPackage(StudioPackage package);
   Future<List<List<Offset>>> preview(String id, String path);
+  Future<void> playSound(String id, String path);
+  Future<void> stopSound();
 }
 
 class AndroidPackageLibrary implements PackageLibrary {
   const AndroidPackageLibrary();
 
   static const _channel = MethodChannel('sk.quincy.mobile/library');
+
+  @override
+  Future<void> playSound(String id, String path) =>
+      _channel.invokeMethod<void>('playSound', {'id': id, 'name': path});
+
+  @override
+  Future<void> stopSound() => _channel.invokeMethod<void>('stopSound');
 
   @override
   Future<List<StudioPackage>> list() async {

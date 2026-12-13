@@ -158,3 +158,44 @@ def test_flux_drawing_model_preserves_dense_details_within_the_stroke_limit(tmp_
 
     assert 40 <= len(drawing) <= 50
     assert not validate_drawing(drawing)
+
+
+def test_flux_batches_four_variants_on_chosen_vulkan_device(tmp_path, monkeypatch):
+    install_fake_bundle(tmp_path)
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if "--list-devices" in command:
+            return subprocess.CompletedProcess(command, 0, stdout="CPU\tIntel\nVulkan0\tllvmpipe\nVulkan1\tNVIDIA\n")
+        assert command[command.index("--batch-count") + 1] == "4"
+        assert command[command.index("--backend") + 1] == "vulkan1"
+        assert command[command.index("--auto-fit") + 1] == "off"
+        target = Path(command[command.index("-o") + 1])
+        for i in range(4):
+            target.with_name(f"batch_{i}.png").touch()
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(flux_drawing.subprocess, "run", run)
+    monkeypatch.setattr(flux_drawing, "_robot_paths", lambda path: [[(1, 13), (2, 14)]])
+    assert flux_drawing.gpu_devices(tmp_path) == {"vulkan1": "NVIDIA"}
+    model = flux_drawing.FluxDrawingModel(tmp_path, backend="vulkan1")
+    assert len(model.generate_drawings("dog", count=4)) == 4
+    assert len(calls) == 2
+
+
+def test_solid_features_keep_outlines_and_pen_route_avoids_empty_travel(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    np = pytest.importorskip("numpy")
+    from quincy_studio.authoring.projects import _robot_drawing
+
+    raster = np.full((512, 512), 255, dtype=np.uint8)
+    cv2.circle(raster, (256, 256), 45, 0, -1)
+    target = tmp_path / "outline.png"
+    assert cv2.imwrite(str(target), raster)
+    [nose] = flux_drawing._robot_paths(target)
+    assert len(nose) > 8 and nose[0] == nose[-1]
+    drawing = _robot_drawing([[(1, 13), (1, 13), (2, 13)], [(5, 14), (4, 14)], [(3, 13), (2.1, 13)]])
+    paths = decode_pmd_to_strokes(drawing)
+    assert len(paths) == 3 and abs(paths[1][0][0] - 2.1) < .05
+    assert all(0 < np.linalg.norm(np.subtract(a, b)) < .16 for line in paths for a, b in zip(line, line[1:]))
