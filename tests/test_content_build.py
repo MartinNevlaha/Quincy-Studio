@@ -196,7 +196,7 @@ def test_build_content_with_synthesizer_uses_generated_audio_and_gates(tmp_path)
         project, _FakeSynth(pcm), approved_clips=reviews, staging_root=tmp_path
     )
 
-    assert read_snd(tmp_path / paths[0].lstrip("/")).pcm == pcm
+    assert read_snd(tmp_path / paths[0].lstrip("/")).pcm == b"\x00\x08" * 8
     assert all(review.state is ClipState.V_SADE for review in reviews.values())
     assert validate_content_set(result).issues == ()
 

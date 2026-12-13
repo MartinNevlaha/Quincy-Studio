@@ -12,6 +12,7 @@ from zipfile import BadZipFile
 from quincy_formats.errors import QuincyError
 from quincy_formats.kinematics import angles_to_coord
 from quincy_formats.models import PmdDrawing, SndClip
+from quincy_formats.snd import snd_to_pcm16
 from quincy_studio.card_playback import open_card_source, preview_media, replay
 from quincy_studio.gui.pdf_preview import show_pdf_preview
 from quincy_studio.qr.payload import format_payload
@@ -64,7 +65,7 @@ def _play_pcm(parent, clip: SndClip, finished, failed):
 
     sink = QAudioSink(device, pcm, parent)
     buffer = QBuffer(sink)
-    buffer.setData(clip.pcm)
+    buffer.setData(snd_to_pcm16(clip.pcm))
     buffer.open(QIODevice.OpenModeFlag.ReadOnly)
     active = True
 
@@ -98,7 +99,7 @@ def _play_converted_pcm(parent, device, clip, finished, failed):
         target.setnchannels(clip.channels)
         target.setsampwidth(clip.sample_width_bytes)
         target.setframerate(clip.sample_rate)
-        target.writeframes(clip.pcm)
+        target.writeframes(snd_to_pcm16(clip.pcm))
 
     player = QMediaPlayer(parent)
     if not player.isAvailable():

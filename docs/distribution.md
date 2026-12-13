@@ -2,7 +2,7 @@
 
 ## Pre používateľa
 
-Plné vydanie 1.0.0 s výberom zo štyroch návrhov vyžaduje internet počas inštalácie. [Príprava FLUX.2 Klein](#flux2-klein-pre-samostatné-kartičky-v-100)
+Plné vydanie 1.0.1 s výberom zo štyroch návrhov vyžaduje internet počas inštalácie. [Príprava FLUX.2 Klein](#flux2-klein-pre-samostatné-kartičky-v-101)
 
 ### Staršie offline inštalátory
 
@@ -84,10 +84,10 @@ cestu. Aplikácia počas behu používa pripravené súbory a zvuk prevádza na
 
 ### Plné balíky od verzie 0.9.7
 
-Skript `scripts/package_quincy_fresh.py` používa zoznam súborov v Gite. Pre plné vydanie zadajte aj `--android-apk` so súborom Quincy Mobile 1.0.0 z oficiálneho vydania projektu a `--slovak-sd-package` s verejnou sadou formátu 2. Balíky pri prvom nastavení stiahnu pripnuté knižnice.
+Skript `scripts/package_quincy_fresh.py` používa zoznam súborov v Gite. Pre plné vydanie zadajte aj `--android-apk` so súborom Quincy Mobile 1.0.1 z oficiálneho vydania projektu a `--slovak-sd-package` s verejnou sadou formátu 2. Balíky pri prvom nastavení stiahnu pripnuté knižnice.
 
 ```bash
-python3 scripts/package_quincy_fresh.py linux output/Quincy-Studio-1.0.0-Full-amd64.deb \
+python3 scripts/package_quincy_fresh.py linux output/Quincy-Studio-1.0.1-Full-amd64.deb \
   --vision models/quincyvision/quincyvision-345.onnx \
   --photo-vision models/quincyvision/quincyvision-photo.onnx \
   --drawing models/quincydraw/quincy-draw.onnx --voice models/piper/sk_SK-lili-medium \
@@ -99,11 +99,11 @@ Pre Windows zvoľte `windows`, výstup s príponou `.exe` a `--python-setup setu
 
 Verejnú jazykovú sadu zostaví `scripts/package_studio_language.py` zo samostatných priečinkov so syntetickými zvukmi a novými kresbami písmen a z mapy slov. Z referenčnej karty prečíta názvy, programy a kontrolné súčty. Do sady zabalí iba dodané nové zvuky, písmená a metadáta. Pri inštalácii sa časti programu pre hláskovanie zostavia z overenej zálohy v počítači používateľa.
 
-### FLUX.2 Klein pre samostatné kartičky v 1.0.0
+### FLUX.2 Klein pre samostatné kartičky v 1.0.1
 
 Plný inštalátor pre Windows spustí `bootstrap.py --prepare`. Balík DEB pri konfigurácii použije `--prepare-flux` a uloží modely do `/var/lib/quincy-studio/flux-klein-4b`. Ak sťahovanie zlyhá, pri spustení v Ubuntu sa Studio pokúsi dokončiť prípravu v používateľskom priečinku. Sťahovanie kontroluje veľkosť a SHA-256 podľa `quincy_studio/flux_install.py`. Tri modely z Hugging Face majú spolu 4,98 GB. Pre samotné modely a program na generovanie počítajte s aspoň 5,3 GB voľného miesta navyše.
 
-Na počítači so zdrojovým kódom a Pythonom 3.12 v Ubuntu spustite z koreňa projektu `python3 -I quincy_studio/packaging/fresh/bootstrap.py --prepare`. Modely nájdete v `~/.local/share/quincy-studio/flux-klein-4b` pri predvolenom nastavení. Na Windows sú v `%LOCALAPPDATA%\Quincy Studio\flux-klein-4b`. Výber CPU alebo GPU sa ukladá v nastaveniach Studia. Pre celý postup so samostatnou kartičkou pozrite [návod](../README.md#kartičky-vo-verzii-100).
+Na počítači so zdrojovým kódom a Pythonom 3.12 v Ubuntu spustite z koreňa projektu `python3 -I quincy_studio/packaging/fresh/bootstrap.py --prepare`. Modely nájdete v `~/.local/share/quincy-studio/flux-klein-4b` pri predvolenom nastavení. Na Windows sú v `%LOCALAPPDATA%\Quincy Studio\flux-klein-4b`. Výber CPU alebo GPU sa ukladá v nastaveniach Studia. Pre celý postup so samostatnou kartičkou pozrite [návod](../README.md#kartičky-vo-verzii-101).
 
 ### Offline desktopový balík
 

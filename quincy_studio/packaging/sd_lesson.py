@@ -3,6 +3,8 @@
 from pathlib import Path, PurePosixPath
 from shutil import copyfileobj
 
+from quincy_formats.snd import ensure_robot_snd
+
 from .quincy_pkg import unpack
 
 
@@ -21,4 +23,7 @@ def stage_sd_lesson(package_path: Path, destination: Path) -> None:
                 path = destination.joinpath(*member.parts)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(member.as_posix()) as source, path.open("xb") as target:
-                    copyfileobj(source, target)
+                    if member.suffix.casefold() == ".snd":
+                        target.write(ensure_robot_snd(source.read()))
+                    else:
+                        copyfileobj(source, target)

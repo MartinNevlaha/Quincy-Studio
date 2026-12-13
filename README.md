@@ -6,27 +6,37 @@
 
 **Quincy Studio SK** je aplikácia pre Windows a Linux na tvorbu slovenských lekcií a kartičiek pre kresliaceho robota Landzo Quincy. **Quincy Mobile** je aplikácia pre Android, v ktorej deti vyfarbujú, hrajú sa s písmenami a číslami alebo skúšajú rozpoznávanie kresieb.
 
-Po dokončení inštalácie fungujú lekcie, kartičky, slovenský hlas a rozpoznávanie kresieb priamo v počítači bez účtu a internetu. Plné balíky 1.0.0 potrebujú počas inštalácie pripojenie na stiahnutie modelov pre samostatné kartičky.
+Po dokončení inštalácie fungujú lekcie, kartičky, slovenský hlas a rozpoznávanie kresieb priamo v počítači bez účtu a internetu. Plné balíky 1.0.1 potrebujú počas inštalácie pripojenie na stiahnutie modelov pre samostatné kartičky.
 
-[Inštalácia](#inštalácia) · [Aktualizácie](#aktualizácie-studia) · [Kartičky](#kartičky-vo-verzii-100) · [Prvá lekcia](#prvá-lekcia-pre-robota) · [Slovenčina na SD karte](#inštalácia-slovenčiny-do-robota) · [Android](#quincy-mobile-na-androide) · [Pre vývojárov](#spustenie-zo-zdrojov)
+[Inštalácia](#inštalácia) · [Aktualizácie](#aktualizácie-studia) · [Kartičky](#kartičky-vo-verzii-101) · [Prvá lekcia](#prvá-lekcia-pre-robota) · [Slovenčina na SD karte](#inštalácia-slovenčiny-do-robota) · [Android](#quincy-mobile-na-androide) · [Pre vývojárov](#spustenie-zo-zdrojov)
 
 ## Inštalácia
 
-V **Quincy Studio 1.0.0** sú na úvode aj v ponuke **Inštalácia** voľby **Nainštalovať slovenčinu** a **Nainštalovať Quincy Mobile**. Oba balíky obsahujú slovenskú sadu pre robota, podpísaný Quincy Mobile 1.0.0, modely na kreslenie a rozpoznávanie aj hlas Lili.
+V **Quincy Studio 1.0.1** sú na úvode aj v ponuke **Inštalácia** voľby **Nainštalovať slovenčinu** a **Nainštalovať Quincy Mobile**. Oba balíky obsahujú slovenskú sadu pre robota, podpísaný Quincy Mobile 1.0.1, modely na kreslenie a rozpoznávanie aj hlas Lili.
 
-- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v1.0.0/Quincy-Studio-1.0.0-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
-- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v1.0.0/Quincy-Studio-1.0.0-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
+- **Windows x64** · [Stiahnuť plný EXE](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v1.0.1/Quincy-Studio-1.0.1-Full-Setup-x64.exe). Spustite inštalátor. Pri inštalácii si stiahne Python a knižnice.
+- **Ubuntu 24.04 amd64** · [Stiahnuť plný DEB](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v1.0.1/Quincy-Studio-1.0.1-Full-amd64.deb). Nainštalujte ho správcom balíkov a spustite Quincy Studio z ponuky aplikácií. Pri prvom spustení sa stiahnu knižnice.
 
 Po úvodnom nastavení funguje rozpoznávanie, kreslenie a hlas aj bez internetu.
-[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v1.0.0) · [Spustenie zo zdrojov](QUINCYVISION.md)
+[Všetky súbory vydania](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v1.0.1) · [Spustenie zo zdrojov](QUINCYVISION.md)
 
 ## Aktualizácie Studia
 
-V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. Fotografiu otvoríte cez **Editor kresby → Rozpoznať fotku…**. [Vydanie 1.0.0](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v1.0.0)
+V Studiu zvoľte **Pomocník → Skontrolovať aktualizácie…** alebo počkajte na automatickú kontrolu pri spustení. Po stiahnutí zatvorte Studio a spustite EXE vo Windows alebo nainštalujte DEB v Ubuntu. [Vydanie 1.0.1](https://github.com/MartinNevlaha/Quincy-Studio/releases/tag/v1.0.1)
 
-## Kartičky vo verzii 1.0.0
+### Oprava šumu v slovenskej sade
 
-Plný inštalátor 1.0.0 stiahne z [Hugging Face](https://huggingface.co/manishdashsharma/flux2-klein-4b-gguf/tree/37899b123f28719962abcbd2a259eef6fd28c787) FLUX.2 Klein 4B Q4, textový model Qwen3 a VAE. Spolu majú 4,98 GB. Program na generovanie sa stiahne z [vydania stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1239-786ac39). Staršie balíky 0.9.7 výber zo štyroch návrhov neobsahujú.
+Studio 1.0.1 opravuje zvuk pri nabíjaní, zapnutí, kreslení a hláskovaní. Inštalácia aplikácie sama obsah SD karty nemení.
+
+1. Pripojte podporovanú kartu Quincy 117 a počkajte, kým Studio overí zálohu. Pri staršej slovenskej sade môže kontrola označiť až 588 súborov kódom `SND_SAMPLE_RANGE`.
+2. Vyberte **Pamäťová karta → Nainštalovať slovenčinu**. Skontrolujte cieľ a počet zmien. Pri prechode z verejnej sady 1.0.0 sa vymenia iba zvuky. Ak Studio hlási, že slovenčina je aktuálna, ďalší zápis netreba.
+3. Po dokončení kartu bezpečne vysuňte. Pri nabíjaní má robot povedať „Spúšťam režim nabíjania.“
+
+Vlastné staršie lekcie a kartičky preneste z pôvodného súboru `.quincy` cez **Vybrať lekciu…**. Studio pri prenose prevedie nahrávky pre robota a ponechá zdrojový balík bez zmien.
+
+## Kartičky vo verzii 1.0.1
+
+Plný inštalátor 1.0.1 stiahne z [Hugging Face](https://huggingface.co/manishdashsharma/flux2-klein-4b-gguf/tree/37899b123f28719962abcbd2a259eef6fd28c787) FLUX.2 Klein 4B Q4, textový model Qwen3 a VAE. Spolu majú 4,98 GB. Program na generovanie sa stiahne z [vydania stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1239-786ac39). Staršie balíky 0.9.7 výber zo štyroch návrhov neobsahujú.
 
 1. Na úvode kliknite na **Vytvoriť kartičku**. Zadajte napríklad **Mikuláš**.
 2. V poli **Načítať FLUX na** vyberte CPU alebo dostupnú grafickú kartu s podporou Vulkan. Kliknite na **Vygenerovať 4 návrhy**. Náhľady ukazujú skutočné ťahy robota.
@@ -45,7 +55,7 @@ Pri lekcii otvorte pracovný list. QR kód **Spusti lekciu** zachováva otázky 
 
 Staršie balíky si zachovajú pôvodný priebeh. Ak sa celá kresba prehráva naraz alebo sa píše iba prvé písmeno, vytvorte novú kartičku alebo lekciu, preneste ju na pracovnú kópiu SD karty a použite nový QR kód.
 
-V Quincy Mobile 1.0.0 otvorte **Pre dospelých → Otvoriť galériu → Importovať .quincy**. Klepnite na **Simulovať ťahy** a po každom pokyne na **Ďalší krok**. Hláskovanie spustíte cez **Hláskovať názov obrázka**. [Návod pre Android](mobile/quincy_mobile/README.md)
+V Quincy Mobile 1.0.1 otvorte **Pre dospelých → Otvoriť galériu → Importovať .quincy**. Klepnite na **Simulovať ťahy** a po každom pokyne na **Ďalší krok**. Hláskovanie spustíte cez **Hláskovať názov obrázka**. [Návod pre Android](mobile/quincy_mobile/README.md)
 
 ## Prvá lekcia pre robota
 
@@ -88,7 +98,7 @@ Pri bežnom zápise Studio zobrazí plán zmien a pred potvrdením skontroluje z
 
 V Studiu kliknite na **Úvod → Nainštalovať Quincy Mobile**. Počítač a telefón pripojte k rovnakej miestnej sieti a kliknite na **Zobraziť QR kód**. Naskenujte ho telefónom a nechajte okno otvorené až do skončenia prenosu. Zdieľanie vypnete zatvorením okna. Na prenos káblom použite **Uložiť APK…**. Podporované sú zariadenia ARM64 s Androidom 8 alebo novším.
 
-V telefóne otvorte **[Stiahnuť Quincy Mobile pre Android](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.0/Quincy-Mobile-Android.apk)** a nainštalujte stiahnutý súbor. Ak ste na PC, naskenujte QR kód fotoaparátom telefónu. [Návod pre telefón a tablet](mobile/quincy_mobile/README.md#inštalácia-do-telefónu-alebo-tabletu)
+V telefóne otvorte **[Stiahnuť Quincy Mobile pre Android](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.1/Quincy-Mobile-Android.apk)** a nainštalujte stiahnutý súbor. Ak ste na PC, naskenujte QR kód fotoaparátom telefónu. [Návod pre telefón a tablet](mobile/quincy_mobile/README.md#inštalácia-do-telefónu-alebo-tabletu)
 
 <img src="docs/media/quincy-mobile-android-qr.png" alt="QR kód na stiahnutie Quincy Mobile" width="220">
 
@@ -97,7 +107,7 @@ V telefóne otvorte **[Stiahnuť Quincy Mobile pre Android](https://github.com/M
 - **Ukáž kresbu** skúsi pomenovať obrázok z fotoaparátu alebo súboru. Pri neistote to oznámi.
 - **Pre dospelých** otvorí galériu a hlasové nástroje. V galérii môžete simulovať kreslenie, prehrávať zvuky zo súboru `.quincy` aj uložiť pôvodný balík. Hlasové nástroje prepíšu slovenskú nahrávku do textu a Lili dokáže prepis prečítať.
 
-Aktualizujte iba aplikáciou s rovnakým podpisom. Verejná APK 1.0.0 aktualizuje verejné verzie 0.3.2 a 0.3.3. Ak máte testovaciu verziu, použite aktualizáciu s rovnakým testovacím podpisom. Odinštalovaním by ste mohli stratiť galériu aj postup v hrách.
+Aktualizujte iba aplikáciou s rovnakým podpisom. Verejná APK 1.0.1 aktualizuje verejné verzie 0.3.2, 0.3.3 a 1.0.0. Ak máte testovaciu verziu, použite aktualizáciu s rovnakým testovacím podpisom. Odinštalovaním by ste mohli stratiť galériu aj postup v hrách.
 
 Na presun lekcie do telefónu preneste súbor `.quincy` a otvorte ho v galérii Quincy Mobile. Správu SD karty robota nájdete v desktopovom Studiu.
 
@@ -114,7 +124,7 @@ Zápis lekcie a slovenskej aktualizácie bol overený bez siete na Linuxe s obra
 
 ## Spustenie zo zdrojov
 
-Pri spustení zo zdrojov uložte [sadu pre obsah verzie 117](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v1.0.0/Quincy-Slovak.quincy) do `models/sd-localization/Quincy-Slovak.quincy`. Pre miestne zdieľanie uložte [podpísanú APK](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.0/Quincy-Mobile-Android.apk) do `mobile/Quincy-Mobile-arm64.apk`. Plné inštalátory už obsahujú obidva súbory.
+Pri spustení zo zdrojov uložte [sadu pre obsah verzie 117](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/v1.0.1/Quincy-Slovak.quincy) do `models/sd-localization/Quincy-Slovak.quincy`. Pre miestne zdieľanie uložte [podpísanú APK](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.1/Quincy-Mobile-Android.apk) do `mobile/Quincy-Mobile-arm64.apk`. Plné inštalátory už obsahujú obidva súbory.
 
 Na spustenie zo zdrojov použite **Python 3.11 alebo novší**. Grafické rozhranie používa PySide6. Modely a licenčné podklady pre konkrétne binárne zostavy sa pripravujú podľa distribučnej príručky.
 
@@ -153,7 +163,7 @@ Testy jadra a Studia spustíte príkazom `python -m pytest -q`. Testy simulátor
 | Formát | Rozloženie |
 | --- | --- |
 | `.ias` | ASCII program kartičky, typicky `01.ias` v priečinku kartičky. `P` prehrá zvuk, `D` vykoná kresbu, `C` očakáva odpoveď. Vetvy `a`, `b`, `c` a `e` nesú zvuk správnej odpovede, zvuk nesprávnej odpovede, kresbu odpovede a pomôcku. |
-| `.snd` | Zvuk bez hlavičky, 16-bitové PCM so znamienkom v little-endian poradí, mono pri 16 000 Hz. |
+| `.snd` | Zvuk bez hlavičky, mono pri 16 000 Hz. Quincy 117 používa 12-bitové vzorky bez znamienka (0 až 4095, ticho 2048) v 16-bitových slovách little-endian. Priamy zápis bežného PCM16 so znamienkom spôsobuje šum. |
 | `.pmd` a `.PMD` | Úvodný bajt `0x01` a počet segmentov ako `int32`. Každý segment začína počtom bodov ako `int32`, za ktorým nasledujú dvojice uhlov ľavého a pravého motora ako `float32`. Čísla sú v little-endian poradí. |
 | `.quincy` | Prenosný archív obsahu Studia s metadátami a kontrolnými súčtami. Editovateľný export môže obsahovať aj zdroj projektu. |
 

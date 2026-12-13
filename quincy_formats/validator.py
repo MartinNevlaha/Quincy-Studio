@@ -16,7 +16,7 @@ from .models import (
     SndClip, ValidationIssue, ValidationReport,
 )
 from .pmd import parse_pmd
-from .snd import DEFAULT_CHANNELS, DEFAULT_SAMPLE_RATE, DEFAULT_SAMPLE_WIDTH_BYTES
+from .snd import DEFAULT_CHANNELS, DEFAULT_SAMPLE_RATE, DEFAULT_SAMPLE_WIDTH_BYTES, is_robot_snd
 
 ERROR = "error"
 WARNING = "warning"
@@ -99,6 +99,13 @@ def validate_pmd(drawing: PmdDrawing, *, path: str) -> list[ValidationIssue]:
     return []
 
 
+def _snd_encoding_issue(path: str) -> ValidationIssue:
+    return _issue(
+        ERROR, "SND_SAMPLE_RANGE", path,
+        "Zvuk obsahuje hodnoty mimo rozsahu Quincy 0 až 4095. Pred zápisom preveďte PCM16 na zvuk pre robota.",
+    )
+
+
 def validate_snd(clip: SndClip, *, path: str) -> list[ValidationIssue]:
     """Apply the headerless mono 16-bit invariants to an in-memory clip."""
     issues: list[ValidationIssue] = []
@@ -106,6 +113,8 @@ def validate_snd(clip: SndClip, *, path: str) -> list[ValidationIssue]:
         issues.append(_issue(ERROR, "SND_EMPTY", path, "empty PCM data"))
     elif len(clip.pcm) % (clip.channels * clip.sample_width_bytes):
         issues.append(_issue(ERROR, "SND_ODD_LENGTH", path, f"odd byte count {len(clip.pcm)}"))
+    elif not is_robot_snd(clip.pcm):
+        issues.append(_snd_encoding_issue(path))
     if (clip.sample_rate != DEFAULT_SAMPLE_RATE or clip.channels != DEFAULT_CHANNELS
             or clip.sample_width_bytes != DEFAULT_SAMPLE_WIDTH_BYTES):
         issues.append(_issue(
@@ -291,6 +300,12 @@ def _validate_snd_file(path: Path, relative: str, issues: list[ValidationIssue])
         issues.append(_issue(ERROR, "SND_EMPTY", relative, "empty PCM data"))
     elif size % 2:
         issues.append(_issue(ERROR, "SND_ODD_LENGTH", relative, f"odd byte count {size}"))
+    else:
+        with path.open("rb") as sound:
+            while chunk := sound.read(128 * 1024):
+                if not is_robot_snd(chunk):
+                    issues.append(_snd_encoding_issue(relative))
+                    break
 
 
 def _validate_manifest(

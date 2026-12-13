@@ -15,6 +15,7 @@ from quincy_studio.audio.review import ClipReview
 from quincy_studio.content.models import ReviewedClip
 from quincy_formats import SndClip
 from quincy_formats.errors import QuincyError
+from quincy_formats.snd import pcm16_to_snd
 
 
 class CardVoice:
@@ -36,7 +37,7 @@ class CardVoice:
                 raise QuincyError("Slovenský hlas vrátil neúplnú nahrávku.")
             name = PurePosixPath(path).name
             self.texts[name] = text
-            self.clips[name] = SndClip(path, pcm)
+            self.clips[name] = SndClip(path, pcm16_to_snd(pcm))
             self._by_text[text] = AudioBuffer(pcm, 16000, sample_width=2)
 
     def synthesize(self, text: str, *, voice: str, language: str = "sk") -> AudioBuffer:
@@ -63,4 +64,4 @@ def synthesize_and_approve(
     review.mark_generated(engine=engine, model=model)
     review.mark_listened()
     review.approve()
-    return ReviewedClip(review, SndClip(clip_id, pcm))
+    return ReviewedClip(review, SndClip(clip_id, pcm16_to_snd(pcm)))

@@ -13,6 +13,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from quincy_formats.snd import is_robot_snd
 from quincy_studio.android_install import APK_RELATIVE_PATH, APK_SHA256
 from quincy_studio.packaging.quincy_pkg import unpack
 from quincy_studio.packaging.sd_slovak import SLOVAK_SD_PACKAGE, _update_description
@@ -58,7 +59,7 @@ def bundle_app(args, destination):
     if args.android_apk is not None:
         with args.android_apk.open("rb") as stream:
             if file_digest(stream, "sha256").hexdigest() != APK_SHA256:
-                raise ValueError("Expected the signed Quincy Mobile 1.0.0 release")
+                raise ValueError("Expected the signed Quincy Mobile 1.0.1 release")
         target = destination / APK_RELATIVE_PATH
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(args.android_apk, target)
@@ -67,6 +68,9 @@ def bundle_app(args, destination):
             version, _, changes, spelling = _update_description(archive)
             if version != "117" or len(spelling) != 26 or len(changes) != 748:
                 raise ValueError("Expected generated voice and letter assets for the 117 layout")
+            recordings = [name for name in changes if name.endswith(".snd")]
+            if len(recordings) != 588 or not all(is_robot_snd(archive.read(name)) for name in recordings):
+                raise ValueError("Expected 588 Quincy 117 recordings with unsigned 12-bit samples")
         target = destination / SLOVAK_SD_PACKAGE
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(args.slovak_sd_package, target)
@@ -152,7 +156,7 @@ def main():
     parser.add_argument("--drawing", type=Path, required=True)
     parser.add_argument("--voice", type=Path, required=True)
     parser.add_argument("--python-setup", type=Path)
-    parser.add_argument("--android-apk", type=Path, help="Signed public Quincy Mobile 1.0.0 APK")
+    parser.add_argument("--android-apk", type=Path, help="Signed public Quincy Mobile 1.0.1 APK")
     parser.add_argument("--slovak-sd-package", type=Path, help="Public v2 voice and lettering resource")
     args = parser.parse_args()
     output = args.output.resolve()

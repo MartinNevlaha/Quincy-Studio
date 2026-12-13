@@ -24,20 +24,20 @@ flutter build apk --release --target-platform android-arm64,android-x64 --split-
 
 Súbory `app-arm64-v8a-release.apk` a `app-x86_64-release.apk` nájdete v `build/app/outputs/flutter-apk`. Lokálny Flutter build používa testovací podpis. Verejné vydanie má samostatný produkčný podpis. Príprava rozpoznávania vyžaduje Python s `onnx` a overené modely, knižnicu a záznamy konverzie z Android benchmarku.
 
-### Model verzie 1.0.0
+### Model verzie 1.0.1
 
 Na reprodukciu verejného balíka použite model a kalibráciu z APK tejto
 verzie. Skript `prepare_vision_android.py` zároveň pripravuje závislosť LiteRT.
 Príkazy spustite z koreňa repozitára po príprave modelu a pred `flutter build`.
 
 ```bash
-curl -fL https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.0/Quincy-Mobile-Android.apk -o /tmp/Quincy-Mobile-Android.apk
+curl -fL https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.1/Quincy-Mobile-Android.apk -o /tmp/Quincy-Mobile-Android.apk
 assets=mobile/quincy_mobile/android/app/src/main/assets/vision
 unzip -p /tmp/Quincy-Mobile-Android.apk assets/vision/model.tflite > "$assets/model.tflite"
 unzip -p /tmp/Quincy-Mobile-Android.apk assets/vision/calibration.json > "$assets/calibration.json"
 ```
 
-[Zdrojové podklady natívnych knižníc](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.0/Quincy-Mobile-Native-Sources.tar)
+[Zdrojové podklady natívnych knižníc](https://github.com/MartinNevlaha/Quincy-Studio/releases/download/quincy-mobile-1.0.1/Quincy-Mobile-Native-Sources.tar)
 
 ## Testy
 

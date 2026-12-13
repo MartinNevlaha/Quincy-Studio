@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from quincy_formats.snd import pcm16_to_snd
 from quincy_formats import (
     Card,
     ContentSet,
@@ -381,7 +382,7 @@ def test_build_complete_sd_image_sk_content_overlays_base_not_the_other_way(tmp_
     )
 
     assert report.manifest_ok
-    assert (dest / "Effects" / "WS.snd").read_bytes() == _PCM          # SK overlay wins
+    assert (dest / "Effects" / "WS.snd").read_bytes() == pcm16_to_snd(_PCM)  # SK overlay wins
     assert (dest / "Effects" / "WS.snd").read_bytes() != b"BASE-WRONG" * 4
     assert (dest / "Effects" / "NL.snd").read_bytes() == b"\x11\x00" * 8  # base infra kept
 
@@ -408,9 +409,9 @@ def test_overlay_firmware_effects_replaces_spoken_and_keeps_the_rest(tmp_path):
         base,
     )
 
-    assert (base / "Effects" / "SetupPenSound.snd").read_bytes() == b"SK" * 8
-    assert (base / "Effects" / "BatLowSound.snd").read_bytes() == b"SKLOW" * 4
-    assert (base / "Effects" / "VerNums" / "Version.snd").read_bytes() == b"SKVER" * 4
+    assert (base / "Effects" / "SetupPenSound.snd").read_bytes() == pcm16_to_snd(b"SK" * 8)
+    assert (base / "Effects" / "BatLowSound.snd").read_bytes() == pcm16_to_snd(b"SKLOW" * 4)
+    assert (base / "Effects" / "VerNums" / "Version.snd").read_bytes() == pcm16_to_snd(b"SKVER" * 4)
     # Untouched firmware infrastructure keeps its original English bytes.
     assert (base / "Effects" / "PowerOnSound.snd").read_bytes() == b"\x11\x00" * 8
     assert (base / "Effects" / "NL.snd").read_bytes() == b"\x11\x00" * 8
@@ -424,7 +425,7 @@ def test_build_complete_sd_image_ships_slovak_firmware_spoken_effects(tmp_path):
     base = tmp_path / "original"
     _minimal_base_card(base)
     (base / "Effects" / "SetupPenSuccess.snd").write_bytes(b"ENGLISH" * 8)
-    (base / "Effects" / "PowerOnSound.snd").write_bytes(b"ENGLISH" * 8)
+    (base / "Effects" / "PowerOnSound.snd").write_bytes(b"\x34\x08" * 8)
     dest = tmp_path / "SD_sk"
     dest.mkdir()
     backup = tmp_path / "backup"
@@ -441,8 +442,8 @@ def test_build_complete_sd_image_ships_slovak_firmware_spoken_effects(tmp_path):
     )
 
     assert report.manifest_ok
-    assert (dest / "Effects" / "SetupPenSuccess.snd").read_bytes() == b"SLOVAK" * 8
-    assert (dest / "Effects" / "PowerOnSound.snd").read_bytes() == b"ENGLISH" * 8
+    assert (dest / "Effects" / "SetupPenSuccess.snd").read_bytes() == pcm16_to_snd(b"SLOVAK" * 8)
+    assert (dest / "Effects" / "PowerOnSound.snd").read_bytes() == b"\x34\x08" * 8
     assert validate_sd_image(dest).ok
 
 
@@ -546,7 +547,7 @@ def test_build_combined_sd_image_ships_all_cards_one_shared_effects_and_firmware
     assert (dest / "cat0000" / "01.ias").is_file()            # card 2
     assert (dest / "Effects" / "NL.snd").read_bytes() == set_a.staging_root.joinpath(
         "Effects", "NL.snd").read_bytes()                     # single shared SK overlay
-    assert (dest / "Effects" / "SetupPenSuccess.snd").read_bytes() == b"SLOVAK" * 8  # firmware SK
+    assert (dest / "Effects" / "SetupPenSuccess.snd").read_bytes() == pcm16_to_snd(b"SLOVAK" * 8)  # firmware SK
     assert (dest / "Effects" / "PowerOnSound.snd").read_bytes() == b"\x11\x00" * 8  # base kept
     assert (dest / "Version.txt").read_text(encoding="utf-8") == "117\n"
     assert validate_sd_image(dest).ok

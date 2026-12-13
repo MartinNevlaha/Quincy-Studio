@@ -71,3 +71,32 @@ def test_read_snd_reference_strawbe_s00_has_55396_samples(reference_roots: list[
     assert clip.sample_count == 55396
     assert clip.duration_ms == 3462
     assert serialize_snd(clip) == data
+
+
+def test_quincy_117_bias_quantization_and_playback():
+    from struct import pack
+    from quincy_formats.snd import ensure_robot_snd, pcm16_to_snd, snd_to_pcm16
+
+    pcm = pack("<6h", -32768, -16, 0, 16, 32752, 32767)
+    card = pack("<6H", 0, 2047, 2048, 2049, 4095, 4095)
+    assert pcm16_to_snd(pcm) == card
+    assert ensure_robot_snd(pcm) == ensure_robot_snd(card) == card
+    assert snd_to_pcm16(card) == pack("<6h", -32768, -16, 0, 16, 32752, 32752)
+    assert snd_to_pcm16(pcm) == pcm
+    assert pcm16_to_snd(b"\x00\x00") == b"\x00\x08"
+    for invalid in (b"", b"\x00"):
+        with pytest.raises(SndFormatError):
+            pcm16_to_snd(invalid)
+
+
+def test_quincy_117_card_validator_catches_signed_audio_even_after_first_chunk(tmp_path):
+    from quincy_formats import validate_sd_image, validate_snd
+
+    (tmp_path / "Version.txt").write_bytes(b"117\n")
+    (tmp_path / "Effects").mkdir()
+    file = tmp_path / "Effects/ChargeModeSound.snd"
+    file.write_bytes(b"\x00\x08" * 65536 + b"\xff\xff")
+    assert [i.code for i in validate_sd_image(tmp_path).issues] == ["SND_SAMPLE_RANGE"]
+    assert [i.code for i in validate_snd(read_snd(file), path=file.name)] == ["SND_SAMPLE_RANGE"]
+    file.write_bytes(b"\x00\x08\xff\x07\xff\x0f")
+    assert not validate_sd_image(tmp_path).issues

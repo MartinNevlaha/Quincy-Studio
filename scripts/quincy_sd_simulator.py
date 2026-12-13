@@ -10,7 +10,7 @@ import wave
 from quincy_formats.ias import parse_ias
 from quincy_formats.kinematics import angles_to_coord
 from quincy_formats.pmd import read_pmd
-from quincy_formats.snd import read_snd
+from quincy_formats.snd import read_snd, snd_to_pcm16
 from quincy_studio.qr.payload import format_payload
 
 TITLES = {"apple00": "Jablko", "cherry0": "Čerešňa", "fruit00": "Ovocie",
@@ -35,7 +35,7 @@ def _asset(root: Path, relative: str, *, audio: bool) -> dict:
         with wave.open(buffer, "wb") as target:
             target.setparams((clip.channels, clip.sample_width_bytes, clip.sample_rate, 0,
                               "NONE", "not compressed"))
-            target.writeframes(clip.pcm)
+            target.writeframes(snd_to_pcm16(clip.pcm))
         binary = base64.b64encode(buffer.getvalue()).decode("ascii")
         payload["wav"] = f"data:audio/wav;base64,{binary}"
     return payload

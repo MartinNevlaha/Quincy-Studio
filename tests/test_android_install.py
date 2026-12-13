@@ -20,8 +20,8 @@ def test_official_and_test_apks_remain_separate(tmp_path, monkeypatch):
     release.write_bytes(b"release")
     builds = android_install.android_builds(test_apk)
     assert [b[1] for b in builds] == [release, test_apk]
-    assert "1.0.0" in builds[0][2]
-    assert "1.0.0-test" in builds[1][2]
+    assert "1.0.1" in builds[0][2]
+    assert "1.0.1-test" in builds[1][2]
     assert android_install.android_builds(release) == [builds[0]]
 
 

@@ -33,6 +33,7 @@ from pathlib import Path
 import pytest
 
 from quincy_formats import SndClip, parse_snd, write_snd
+from quincy_formats.snd import is_robot_snd, pcm16_to_snd, snd_to_pcm16
 from quincy_studio.audio.base import AudioBuffer
 from quincy_studio.audio.registry import get_synthesizer
 from quincy_studio.audio.review import ClipReview, ClipState
@@ -55,7 +56,7 @@ pytestmark = [
 
 
 def _assert_valid_snd(path: Path) -> bytes:
-    """Assert the artifact is headerless 16 kHz mono int16 PCM, non-silent."""
+    """Check robot sample range, then measure the decoded mono waveform."""
     import numpy as np
 
     data = path.read_bytes()
@@ -70,12 +71,14 @@ def _assert_valid_snd(path: Path) -> bytes:
 
     # Frame the raw bytes in memory so the stdlib wave module can validate the
     # format; no .wav adapter is assumed.
+    assert is_robot_snd(data)
+    playback = snd_to_pcm16(data)
     framed = io.BytesIO()
     with wave.open(framed, "wb") as encoded:
         encoded.setnchannels(1)
         encoded.setsampwidth(2)
         encoded.setframerate(EXPECTED_RATE)
-        encoded.writeframes(data)
+        encoded.writeframes(playback)
     framed.seek(0)
     with wave.open(framed, "rb") as decoded:
         assert decoded.getnchannels() == 1, f"{path}: expected mono audio"
@@ -89,7 +92,7 @@ def _assert_valid_snd(path: Path) -> bytes:
 
     parse_snd(data, source_name=str(path))
 
-    samples = np.frombuffer(data, dtype="<i2").astype(np.float64) / 32768.0
+    samples = np.frombuffer(playback, dtype="<i2").astype(np.float64) / 32768.0
     rms = float(np.sqrt(np.mean(np.square(samples))))
     duration_s = len(data) / (EXPECTED_RATE * 2)
     assert duration_s >= MIN_DURATION_S, (
@@ -113,7 +116,7 @@ def _write_and_check(buffer: object, path: Path) -> bytes:
     )
     clip = SndClip(
         source=str(path),
-        pcm=bytes(buffer.samples),
+        pcm=pcm16_to_snd(bytes(buffer.samples)),
         sample_rate=buffer.sample_rate,
         channels=buffer.channels,
         sample_width_bytes=buffer.sample_width,

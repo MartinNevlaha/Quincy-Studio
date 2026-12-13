@@ -6,6 +6,7 @@ from zipfile import ZipFile
 import pytest
 
 from quincy_formats import PmdDrawing, PmdPoint, PmdSegment, parse_ias
+from quincy_formats.snd import pcm16_to_snd
 from quincy_studio.audio import AudioBuffer
 from quincy_studio.content.build import plan_content
 from quincy_studio.content.models import ContentProject, LessonSpec, QuizSpec, StepSpec, StoryBranch
@@ -111,7 +112,7 @@ def test_project_editor_saves_edited_quiz_and_preserves_package_assets(applicati
         with ZipFile(path) as archive, ZipFile(original) as before:
             program = parse_ias(archive.read("mac0001/01.ias"))
             assert [op.arg for line in program.lines for op in line.instructions if op.op == "C"] == ["b"]
-            assert archive.read("mac0001/L0Q0P.snd") == Speech.replacements["Nová otázka?"]
+            assert archive.read("mac0001/L0Q0P.snd") == pcm16_to_snd(Speech.replacements["Nová otázka?"])
             for name in ("mac0001/list.pdf", "mac0001/S00.snd", "mac0001/L0D0.pmd", "pes0001/01.ias", "Version.txt"):
                 assert archive.read(name) == before.read(name)
     finally:
@@ -165,7 +166,7 @@ def test_project_editor_keeps_shared_recordings_when_quiz_hint_is_edited(applica
             assert archive.read("Effects/Tips/TipA.snd") == before.read("Effects/Tips/TipA.snd")
             assert archive.read("Effects/WS.snd") == before.read("Effects/WS.snd")
             assert archive.read("mac0001/L0Q0C.pmd") == before.read("mac0001/L0Q0C.pmd")
-            assert archive.read("mac0001/L0Q0T.snd") == Speech.replacements["Nový tip."]
+            assert archive.read("mac0001/L0Q0T.snd") == pcm16_to_snd(Speech.replacements["Nový tip."])
             assert "[b:/Effects/WS.snd]" in archive.read("mac0001/01.ias").decode()
         first, second = unpack(updated).projects()
         assert first.lesson_specs[0].quizzes[0].tip_sk == "Nový tip."
@@ -254,7 +255,7 @@ def test_project_editor_removes_unreferenced_narration_and_can_add_it_back(appli
         restored = tmp_path / "restored.quincy"
         assert editor.save_package(restored)
         with ZipFile(restored) as archive:
-            assert archive.read("mac0001/L0I.snd") == Speech.replacements["Nový tip."]
+            assert archive.read("mac0001/L0I.snd") == pcm16_to_snd(Speech.replacements["Nový tip."])
     finally:
         editor.close()
 

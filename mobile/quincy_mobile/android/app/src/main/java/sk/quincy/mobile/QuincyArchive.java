@@ -189,8 +189,26 @@ final class QuincyArchive {
                 throw invalid("bad_sound");
             }
             if (entry.getSize() > MAX_SOUND_BYTES) throw invalid("sound_too_long");
-            return readBytes(zip, entry, MAX_SOUND_BYTES, "bad_sound");
+            return playbackPcm(readBytes(zip, entry, MAX_SOUND_BYTES, "bad_sound"));
         }
+    }
+
+    // Quincy 117 stores unsigned 12-bit samples in little-endian words.
+    // Earlier Studio archives already contain signed PCM16 for AudioTrack.
+    static byte[] playbackPcm(byte[] bytes) {
+        boolean nonzero = false;
+        for (int i = 0; i < bytes.length; i += 2) {
+            if ((bytes[i + 1] & 0xf0) != 0) return bytes;
+            if (bytes[i] != 0 || bytes[i + 1] != 0) nonzero = true;
+        }
+        if (!nonzero) return bytes;
+        for (int i = 0; i < bytes.length; i += 2) {
+            int word = (bytes[i] & 0xff) | (bytes[i + 1] << 8);
+            int sample = (word - 2048) << 4;
+            bytes[i] = (byte) sample;
+            bytes[i + 1] = (byte) (sample >> 8);
+        }
+        return bytes;
     }
 
     private static JSONObject readMetadata(ZipFile zip, String name) throws IOException, JSONException {

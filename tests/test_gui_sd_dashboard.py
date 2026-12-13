@@ -466,7 +466,7 @@ def test_slovak_install_checks_english_card_and_confirms_before_writing(app, tmp
 def test_backup_cannot_write_into_another_quincy_card(app, sd_paths):
     target, other, _ = sd_paths
     (other / "Effects").mkdir()
-    (other / "Effects/PowerOnSound.snd").write_bytes(b"00")
+    (other / "Effects/PowerOnSound.snd").write_bytes(b"\x00\x08")
     dashboard = _dashboard()
     destination = other / "new-backup"
     _paths(dashboard, target=target, backup=destination)
@@ -554,7 +554,7 @@ def test_choose_working_folder_enables_guided_lesson_and_backup(app, sd_paths, t
 def test_working_copy_becomes_target_without_touching_card_or_backup(app, sd_paths, tmp_path, monkeypatch):
     target, _, backup = sd_paths
     (target / "Effects").mkdir()
-    (target / "Effects/PowerOnSound.snd").write_bytes(b"00")
+    (target / "Effects/PowerOnSound.snd").write_bytes(b"\x00\x08")
     original = build_manifest(target)
     dashboard = _dashboard()
     _paths(dashboard, target=target, backup=backup)
@@ -589,12 +589,12 @@ def test_working_copy_refuses_damaged_backup(app, sd_paths, tmp_path, monkeypatc
 def test_known_repairs_need_consent_and_only_change_new_copy(app, tmp_path, monkeypatch, consent):
     target = tmp_path / "card"
     (target / "Effects").mkdir(parents=True)
-    (target / "Effects/PowerOnSound.snd").write_bytes(b"00")
+    (target / "Effects/PowerOnSound.snd").write_bytes(b"\x00\x08")
     (target / "Version.txt").write_bytes(b"117\n")
     (target / "fork000/bee0000").mkdir(parents=True)
     (target / "fork000/bee0000/01.ias").write_bytes(b"{[B:]}\n")
     (target / "zoo0000").mkdir()
-    (target / "zoo0000/S06.snd").write_bytes(b"00")
+    (target / "zoo0000/S06.snd").write_bytes(b"\x00\x08")
     (target / "zoo0000/01.ias").write_bytes(b"{[P:/zoo0000/S06.snd]\r\n")
     before = build_manifest(target)
     dashboard = _dashboard()
@@ -615,3 +615,18 @@ def test_known_repairs_need_consent_and_only_change_new_copy(app, tmp_path, monk
         assert build_manifest(Path(dashboard.findChild(QLineEdit, "sdBackup").text())) == build_manifest(copy)
     else:
         assert build_manifest(copy) == before
+
+
+def test_sd_errors_group_legacy_recordings_without_hiding_other_errors():
+    from quincy_formats import ValidationIssue, ValidationReport
+    from quincy_studio.gui.sd_dashboard import _card_issues
+
+    report = ValidationReport((
+        ValidationIssue("error", "SND_SAMPLE_RANGE", "Effects/ChargeModeSound.snd", "raw PCM16"),
+        ValidationIssue("error", "SND_SAMPLE_RANGE", "cat0000/S00.snd", "raw PCM16"),
+        ValidationIssue("error", "IAS_MISSING_ASSET", "cat0000/01.ias", "missing drawing"),
+    ))
+    details = "\n".join(_card_issues(report))
+    assert details.count("Nainštalovať slovenčinu") == 1
+    assert "Vybrať lekciu" in details and "IAS_MISSING_ASSET" in details
+    assert "Effects/ChargeModeSound.snd" in details and "cat0000/S00.snd" in details

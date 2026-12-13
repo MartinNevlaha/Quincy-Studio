@@ -9,7 +9,8 @@ from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 
-from quincy_formats import parse_ias, parse_snd, serialize_ias, serialize_pmd
+from quincy_formats import parse_ias, serialize_ias, serialize_pmd
+from quincy_formats.snd import pcm16_to_snd
 from quincy_studio.audio import AudioEngineError, Synthesizer, to_snd_pcm
 from quincy_studio.audio.piper import PiperSynthesizer
 from quincy_studio.content.build import ContentPlan, plan_content
@@ -93,7 +94,7 @@ class ProjectArchive:
                     if not spoken.strip():
                         raise ValueError(f"{name}: text nahrávky nesmie byť prázdny.")
                     audio = synthesizer.synthesize(spoken, voice=f"{language}-female", language=language)
-                    changes[name] = parse_snd(to_snd_pcm(audio), source_name=name).pcm
+                    changes[name] = pcm16_to_snd(to_snd_pcm(audio))
             for name, data in changes.items():
                 target = content / name
                 target.parent.mkdir(parents=True, exist_ok=True)

@@ -36,6 +36,7 @@ from quincy_formats import (
     write_manifest,
 )
 from quincy_formats.errors import QuincyError
+from quincy_formats.snd import pcm16_to_snd
 from quincy_studio.audio import Synthesizer
 from quincy_studio.content import ContentProject, build_content
 
@@ -217,7 +218,7 @@ def overlay_firmware_effects(firmware_effects: Mapping[str, bytes], base_card: P
     for rel, data in firmware_effects.items():
         target = effects / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(bytes(data))
+        target.write_bytes(pcm16_to_snd(bytes(data)))
 
 
 def combine_content_sets(

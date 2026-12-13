@@ -8,7 +8,7 @@ motor angles must be validated on the physical robot before publication.
 from __future__ import annotations
 
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from quincy_formats import (
@@ -29,6 +29,7 @@ from quincy_formats import (
     write_snd,
 )
 from quincy_formats.errors import QuincyError
+from quincy_formats.snd import ensure_robot_snd, pcm16_to_snd
 from quincy_studio.audio import ClipReview, Synthesizer, add_to_set, to_snd_pcm
 from quincy_studio.gui.lesson_editor import build_lesson, build_quiz_item, format_quiz_step
 from quincy_studio.qr.payload import format_payload
@@ -188,13 +189,13 @@ def _resolve_clip(
     review, clip = (entry.review, entry.audio) if isinstance(entry, ReviewedClip) else (entry, None)
     add_to_set(review)  # UnapprovedClipError for anything short of SCHVÁLENÉ
     if clip is not None:
-        return clip
+        return replace(clip, pcm=ensure_robot_snd(clip.pcm))
     if synthesizer is None:
         raise MissingApprovedClipError(
             path, "the approved review has no audio and no synthesizer was supplied"
         )
     buffer = synthesizer.synthesize(text, voice=f"{language}-female", language=language)
-    return SndClip(path, to_snd_pcm(buffer))
+    return SndClip(path, pcm16_to_snd(to_snd_pcm(buffer)))
 
 
 def _prepare_clips(

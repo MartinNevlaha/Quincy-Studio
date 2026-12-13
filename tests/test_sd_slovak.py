@@ -110,3 +110,27 @@ def test_studio_pack_rebuilds_quiz_locally_and_never_distributes_stock_programs(
     backup_sd_image(original, tmp_path / "custom")
     with pytest.raises(ValueError, match="nezodpovedá"):
         stage_slovak_update(package, tmp_path / "custom", tmp_path / "invalid")
+
+
+def test_slovak_audio_fix_is_reversible_and_idempotent(tmp_path, editions):
+    from quincy_formats import validate_sd_image, write_content_set
+
+    original, corrected, previous = editions
+    sound = "Effects/PowerOnSound.snd"
+    (previous / sound).write_bytes(b"\xf0\xff\x00\x00\x10\x00")
+    (corrected / sound).write_bytes(b"\xff\x07\x00\x08\x01\x08")
+    package = build_slovak_update(original, corrected, tmp_path / "sk.quincy", earlier=(previous,))
+    assert [i.code for i in validate_sd_image(previous).issues] == ["SND_SAMPLE_RANGE"]
+    backup = tmp_path / "backup"
+    backup_sd_image(previous, backup)
+    fix = tmp_path / "staging"
+    assert stage_slovak_update(package, backup, fix).ok
+    run = write_content_set(fix, previous, dry_run=False, backup_path=backup)
+    assert run.manifest_ok and run.copied == (sound,)
+    assert validate_sd_image(previous).ok
+    assert (backup / sound).read_bytes() == b"\xf0\xff\x00\x00\x10\x00"
+    after = tmp_path / "after"
+    backup_sd_image(previous, after)
+    repeat = tmp_path / "repeat"
+    assert stage_slovak_update(package, after, repeat).ok
+    assert not write_content_set(repeat, previous, backup_path=after).copied

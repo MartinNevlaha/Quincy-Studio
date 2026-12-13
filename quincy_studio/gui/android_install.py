@@ -90,7 +90,7 @@ def build_android_install_dialog(apk: Path, parent=None):
 
     online = QLabel(
         '<a href="https://github.com/MartinNevlaha/Quincy-Studio/releases/download/'
-        'quincy-mobile-1.0.0/Quincy-Mobile-Android.apk">Stiahnuť Quincy Mobile 1.0.0 z GitHubu</a>'
+        'quincy-mobile-1.0.1/Quincy-Mobile-Android.apk">Stiahnuť Quincy Mobile 1.0.1 z GitHubu</a>'
     )
     online.setOpenExternalLinks(True)
     layout.addWidget(online)

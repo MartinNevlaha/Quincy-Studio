@@ -1,7 +1,7 @@
 """Deterministic conversion of engine audio to headerless 16 kHz int16 LE PCM.
 
-The robot plays ``.snd`` files that are raw signed 16-bit little-endian mono
-PCM at 16 kHz with no container header. Resampling uses a fixed FIR window
+This is the internal signed PCM16 used by speech engines and computer players.
+The SD export encodes it with quincy_formats.snd.pcm16_to_snd. Resampling uses a fixed FIR window
 (``scipy.signal.resample_poly``) so the same input always produces the same
 bytes -- no randomness, no PIL/ffmpeg version dependence.
 """

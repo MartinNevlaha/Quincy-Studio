@@ -428,6 +428,22 @@ def _issue_text(issue: ValidationIssue) -> str:
     return f"{_SEVERITY[issue.severity]} · {_issue_path(issue)} · {issue.code}\n{_issue_message(issue)}"
 
 
+def _card_issues(report: ValidationReport) -> list[str]:
+    sounds = [issue.path for issue in report.issues if issue.code == "SND_SAMPLE_RANGE"]
+    details = []
+    if sounds:
+        details.append(
+            f"Zvuk môže v robotovi šumieť. Počet nahrávok mimo rozsahu Quincy je {len(sounds)}. "
+            "Po overení zálohy vyberte pre slovenskú sadu 117 možnosť Nainštalovať slovenčinu. "
+            "Vlastné lekcie preneste znova cez Vybrať lekciu…"
+        )
+    details.extend(_issue_text(issue) for issue in sorted(report.issues, key=lambda item: item.severity)
+                   if issue.code != "SND_SAMPLE_RANGE")
+    if sounds:
+        details.append("SND_SAMPLE_RANGE · " + "\n".join(sounds))
+    return details
+
+
 def _validation_summary(report: ValidationReport) -> str:
     errors = sum(issue.severity == "error" for issue in report.issues)
     warnings = len(report.issues) - errors
@@ -817,7 +833,7 @@ def build_sd_dashboard(*, on_validate=None, on_simulate=None, on_report=None, sl
                 elif card.is_disk_image:
                     target_label = "Kontrolovaný obraz karty"
                 details = [f"{target_label}: {root}", f"Overená záloha: {backup}", _validation_summary(report)]
-                details.extend(_issue_text(issue) for issue in sorted(report.issues, key=lambda item: item.severity))
+                details.extend(_card_issues(report))
                 self._show(state, "\n".join(details))
 
             self._start("Kontrola a zálohovanie SD karty", lambda: _prepare_card(root, backup, card), prepared)
@@ -1036,7 +1052,7 @@ def build_sd_dashboard(*, on_validate=None, on_simulate=None, on_report=None, sl
 
             def validated(result):
                 path, report = result
-                self._show(_validation_summary(report), "\n\n".join(_issue_text(issue) for issue in report.issues))
+                self._show(_validation_summary(report), "\n\n".join(_card_issues(report)))
                 if on_validate is not None:
                     on_validate(path, report)
 

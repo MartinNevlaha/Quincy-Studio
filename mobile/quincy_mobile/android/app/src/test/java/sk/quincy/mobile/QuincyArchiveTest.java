@@ -29,6 +29,12 @@ public final class QuincyArchiveTest {
                 || !QuincyArchive.spellingTurns(prompt + turn + prompt + turn, "cat0000/", files).isEmpty()) {
             throw new AssertionError("Spelling order, case or quiz isolation");
         }
+        byte[] rawCard = {0, 0, -1, 7, 0, 8, 1, 8, -1, 15};
+        byte[] pcm = {0, -128, -16, -1, 0, 0, 16, 0, -16, 127};
+        if (!Arrays.equals(QuincyArchive.playbackPcm(rawCard), pcm)
+                || !Arrays.equals(QuincyArchive.playbackPcm(pcm.clone()), pcm)) {
+            throw new AssertionError("Quincy 117 and legacy Studio playback");
+        }
         File fixture = new File(args[0]);
         QuincyArchive.Lesson lesson = QuincyArchive.verify(fixture);
         if (!"Ovocie".equals(lesson.title()) || lesson.drawings().isEmpty()) {
@@ -43,7 +49,7 @@ public final class QuincyArchiveTest {
             for (String name : lesson.sounds()) {
                 byte[] samples = QuincyArchive.sound(fixture, name);
                 if (samples.length == 0 || samples.length % 2 != 0
-                        || !Arrays.equals(samples, zip.getInputStream(zip.getEntry(name)).readAllBytes())) {
+                        || !Arrays.equals(samples, QuincyArchive.playbackPcm(zip.getInputStream(zip.getEntry(name)).readAllBytes()))) {
                     throw new AssertionError("Incorrect PCM for " + name);
                 }
             }

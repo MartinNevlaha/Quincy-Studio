@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from quincy_formats import build_manifest, parse_ias
+from quincy_formats.snd import ensure_robot_snd
 from quincy_studio.packaging.quincy_pkg import pack
 from quincy_studio.packaging.sd_slovak import _supported_asset, _version, localize_spelling
 
@@ -58,7 +59,14 @@ def build_language(original: Path, voices: Path, letters: Path, words: dict, out
         for name, src in generated.items():
             dest = stage / name
             dest.parent.mkdir(parents=True, exist_ok=True)
-            copyfile(src, dest)
+            if name.endswith(".snd"):
+                raw = src.read_bytes()
+                converted = ensure_robot_snd(raw)
+                if converted != raw:
+                    changes[name].append(sha256(raw).hexdigest())
+                dest.write_bytes(converted)
+            else:
+                copyfile(src, dest)
         (stage / "slovak-update.json").write_text(json.dumps({
             "format": 2, "version": "117", "basis": basis, "changes": changes, "spelling": spelling,
         }, ensure_ascii=False, sort_keys=True), encoding="utf-8")

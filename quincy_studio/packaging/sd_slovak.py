@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from quincy_formats import ValidationReport, build_manifest, read_manifest, validate_sd_image
 from quincy_formats.manifest import MANIFEST_FILENAME
+from quincy_formats.snd import ensure_robot_snd
 
 from quincy_studio.qr.payload import sk_answer_to_ascii
 
@@ -198,18 +199,28 @@ def stage_slovak_update(package_path: Path, backup: Path, destination: Path) -> 
             for name, expected in changes.items():
                 entry = lookup.get(name.casefold())
                 current_hash = entry.sha256 if entry is not None else None
+                # Also accept the exact signed recording from a pre-fix Studio bundle.
+                raw = archive.read(name) if name.lower().endswith(".snd") else None
+                sound = ensure_robot_snd(raw) if raw is not None else None
                 if current_hash is not None and current_hash not in expected:
-                    with archive.open(name) as stream:
-                        updated_hash = hashlib.file_digest(stream, "sha256").hexdigest()
-                    if current_hash != updated_hash:
+                    if sound is not None:
+                        accepted = {hashlib.sha256(raw).hexdigest(), hashlib.sha256(sound).hexdigest()}
+                    else:
+                        with archive.open(name) as stream:
+                            accepted = {hashlib.file_digest(stream, "sha256").hexdigest()}
+                    if current_hash not in accepted:
                         raise ValueError(f"Súbor na karte má inú verziu. Inštalácia sa zastavila pri súbore {name}.")
                 elif current_hash is None and None not in expected:
                     raise ValueError(f"Na karte chýba súbor {name}.")
                 # FAT resolves existing names case-insensitively. Keep the card's spelling on disk.
                 path = destination / (entry.path if entry is not None else name)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(name) as stream, path.open("xb") as target:
-                    copyfileobj(stream, target)
+                with path.open("xb") as target:
+                    if sound is not None:
+                        target.write(sound)
+                    else:
+                        with archive.open(name) as stream:
+                            copyfileobj(stream, target)
                 preview_file = projected / name
                 preview_file.parent.mkdir(parents=True, exist_ok=True)
                 copyfile(path, preview_file)
